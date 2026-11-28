@@ -35,7 +35,7 @@ La API SHALL permitir subir una foto a un animal con `POST /api/animales/{id}/fo
 - **THEN** la API responde 422 y no se guarda un duplicado
 
 ### Requirement: Validación de los archivos
-La foto y la miniatura SHALL ser imágenes JPEG sin metadatos EXIF ni XMP. La foto MUST tener como máximo 3 MB y 2560 píxeles de ancho y de alto; la miniatura, como máximo 300 KB y 640 píxeles de ancho y de alto. Si no se cumple, la API MUST responder 422 con un mensaje en castellano para el campo correspondiente y MUST NOT guardar ningún archivo.
+La foto y la miniatura SHALL ser imágenes JPEG. La foto MUST tener como máximo 3 MB y 2560 píxeles de ancho y de alto; la miniatura, como máximo 300 KB y 640 píxeles de ancho y de alto. Si no se cumple, la API MUST responder 422 con un mensaje en castellano para el campo correspondiente y MUST NOT guardar ningún archivo.
 
 #### Scenario: Archivo que no es una imagen
 - **WHEN** se envía un archivo de texto como foto
@@ -48,10 +48,6 @@ La foto y la miniatura SHALL ser imágenes JPEG sin metadatos EXIF ni XMP. La fo
 #### Scenario: Archivo demasiado pesado
 - **WHEN** se envía una foto de más de 3 MB
 - **THEN** la API responde 422 con un error en el campo `foto`
-
-#### Scenario: Foto con metadatos
-- **WHEN** se envía una foto JPEG que contiene un bloque EXIF
-- **THEN** la API responde 422 con un error en el campo `foto` y no se guarda
 
 #### Scenario: Falta la miniatura
 - **WHEN** se envía una foto sin miniatura

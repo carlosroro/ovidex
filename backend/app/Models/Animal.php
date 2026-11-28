@@ -7,6 +7,7 @@ use App\Enums\Origen;
 use App\Enums\PrecisionFecha;
 use App\Enums\Sexo;
 use App\Enums\TipoElectronico;
+use App\Enums\TipoFoto;
 use Database\Factories\AnimalFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
@@ -15,6 +16,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 /**
  * Animal del censo (oveja o carnero).
@@ -43,7 +45,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'padre_id',
     'notas',
 ])]
-class Animal extends Model
+class Animal extends Model implements TieneFotos
 {
     /** @use HasFactory<AnimalFactory> */
     use HasFactory, HasUuids;
@@ -134,5 +136,44 @@ class Animal extends Model
     public function modificador(): BelongsTo
     {
         return $this->belongsTo(User::class, 'modificado_por');
+    }
+
+    /**
+     * Fotos del animal (cara, costado y galería). Relación polimórfica:
+     * busca en "fotos" las filas con ficha_type "animal" y ficha_id igual a
+     * este animal.
+     *
+     * @return MorphMany<Foto, $this>
+     */
+    public function fotos(): MorphMany
+    {
+        return $this->morphMany(Foto::class, 'ficha');
+    }
+
+    /**
+     * Indicadores de las fotos de identificación, para withExists() y
+     * loadExists(): añaden a cada animal "tiene_foto_cara" y
+     * "tiene_foto_costado" (verdadero si existe al menos una foto de ese
+     * tipo). La base de datos lo calcula con una subconsulta EXISTS, así que
+     * para todo el censo es una sola consulta.
+     *
+     * @return array<string, \Closure>
+     */
+    public static function indicadoresFotos(): array
+    {
+        return [
+            'fotos as tiene_foto_cara' => fn ($consulta) => $consulta->where('tipo', TipoFoto::Cara),
+            'fotos as tiene_foto_costado' => fn ($consulta) => $consulta->where('tipo', TipoFoto::Costado),
+        ];
+    }
+
+    /**
+     * Carpeta de sus fotos: "ovejas/<código oficial>", también para los
+     * carneros. El código normalizado solo tiene letras y dígitos, así que
+     * es un nombre de carpeta seguro.
+     */
+    public function carpetaFotos(): string
+    {
+        return 'ovejas/'.$this->codigo_oficial;
     }
 }

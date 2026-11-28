@@ -13,8 +13,9 @@ use Illuminate\Http\Resources\Json\JsonResource;
  *   { data: [ … ] } para la lista.
  * - Los nombres de los campos son los mismos que acepta la API al crear y
  *   editar, para que el formulario pueda reutilizarlos tal cual.
- * - madre, padre, creado_por y modificado_por solo aparecen si el controlador
- *   los ha cargado (whenLoaded): en la ficha sí, en la lista no.
+ * - madre, padre, creado_por, modificado_por y fotos solo aparecen si el
+ *   controlador los ha cargado (whenLoaded): en la ficha sí, en la lista no.
+ * - tiene_foto_cara y tiene_foto_costado aparecen en la lista y en la ficha.
  *
  * @mixin Animal
  */
@@ -44,6 +45,12 @@ class AnimalResource extends JsonResource
             'padre' => $this->whenLoaded('padre', fn (?Animal $padre) => self::resumen($padre)),
             'creado_por' => $this->whenLoaded('creador', fn () => $this->creador?->only('id', 'nombre')),
             'modificado_por' => $this->whenLoaded('modificador', fn () => $this->modificador?->only('id', 'nombre')),
+            // Indicadores de fotos (withExists/loadExists). La base de datos
+            // devuelve 0 o 1; se envían como true o false.
+            'tiene_foto_cara' => $this->whenHas('tiene_foto_cara', fn ($valor) => (bool) $valor),
+            'tiene_foto_costado' => $this->whenHas('tiene_foto_costado', fn ($valor) => (bool) $valor),
+            // Lista de fotos: solo en la ficha, no en el listado del censo.
+            'fotos' => FotoResource::collection($this->whenLoaded('fotos')),
             'created_at' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->toIso8601String(),
         ];

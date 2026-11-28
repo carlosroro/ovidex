@@ -7,8 +7,10 @@ use App\Http\Requests\ActualizarAnimalRequest;
 use App\Http\Requests\GuardarAnimalRequest;
 use App\Http\Resources\AnimalResource;
 use App\Models\Animal;
+use App\Servicios\AlmacenFotos;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * API del censo: listar, ver, crear y editar animales. No se borran.
@@ -25,7 +27,7 @@ class AnimalController extends Controller
     public function index(): AnonymousResourceCollection
     {
         return AnimalResource::collection(
-            Animal::orderBy('codigo_oficial')->get()
+            Animal::withExists(Animal::indicadoresFotos())->orderBy('codigo_oficial')->get()
         );
     }
 
@@ -61,21 +63,47 @@ class AnimalController extends Controller
 
     /**
      * PUT /api/animales/{animal} — edición. El id y el estado no cambian.
+     *
+     * Si cambia el código oficial, su carpeta de fotos se renombra dentro de
+     * la misma transacción: si no se puede renombrar, el servicio lanza
+     * CarpetaFotosNoRenombrable, la transacción deshace la edición y la API
+     * responde 409. Así nunca queda un animal apuntando a una carpeta que no
+     * existe.
      */
-    public function update(ActualizarAnimalRequest $request, Animal $animal): AnimalResource
+    public function update(ActualizarAnimalRequest $request, Animal $animal, AlmacenFotos $almacen): AnimalResource
     {
-        $animal->fill($request->validated());
-        $animal->modificado_por = $request->user()->id;
-        $animal->save();
+        $carpetaAntes = $animal->carpetaFotos();
+
+        DB::transaction(function () use ($request, $animal, $almacen, $carpetaAntes) {
+            $animal->fill($request->validated());
+            $animal->modificado_por = $request->user()->id;
+            $animal->save();
+
+            if ($animal->wasChanged('codigo_oficial')) {
+                $almacen->renombrarCarpeta($carpetaAntes, $animal->carpetaFotos());
+            }
+        });
 
         return new AnimalResource($this->conDetalle($animal));
     }
 
     /**
-     * Carga lo que muestra la ficha: madre, padre y usuarios de auditoría.
+     * Carga lo que muestra la ficha: madre, padre, usuarios de auditoría,
+     * indicadores de fotos y todas sus fotos (con su autor), de la más
+     * reciente a la más antigua según cuándo se hicieron.
      */
     private function conDetalle(Animal $animal): Animal
     {
-        return $animal->load(['madre', 'padre', 'creador', 'modificador']);
+        return $animal
+            ->load([
+                'madre',
+                'padre',
+                'creador',
+                'modificador',
+                'fotos' => fn ($consulta) => $consulta->with('creador')
+                    ->orderByDesc('tomada_el')
+                    ->orderByDesc('created_at'),
+            ])
+            ->loadExists(Animal::indicadoresFotos());
     }
 }

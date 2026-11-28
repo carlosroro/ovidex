@@ -16,6 +16,15 @@ return Application::configure(basePath: dirname(__DIR__))
         // Las peticiones del frontend (dominios de SANCTUM_STATEFUL_DOMAINS)
         // usan cookies, sesión y protección CSRF también en las rutas /api.
         $middleware->statefulApi();
+
+        // Sin sesión, Laravel redirige por defecto a una ruta "login", que en
+        // esta app no existe (el login es una pantalla del frontend). En la
+        // API no se redirige: se responde 401 en JSON, también cuando la
+        // petición no pide JSON (por ejemplo, una etiqueta <img> que carga
+        // una foto con la sesión caducada).
+        $middleware->redirectGuestsTo(
+            fn (Request $request) => $request->is('api/*') ? null : '/',
+        );
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

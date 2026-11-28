@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AnimalController;
 use App\Http\Controllers\EstadoController;
+use App\Http\Controllers\FotoController;
 use App\Http\Controllers\SesionController;
 use App\Http\Middleware\SoloDesdeFrontend;
 use Illuminate\Support\Facades\Route;
@@ -35,4 +36,22 @@ Route::middleware('auth:sanctum')->group(function () {
         ->only(['index', 'show', 'store', 'update'])
         ->parameters(['animales' => 'animal'])
         ->where(['animal' => '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}']);
+
+    // Fotos. La subida cuelga del animal, porque necesita saber de quién es
+    // la foto. Ver y borrar son genéricas (/fotos/{foto}): servirán igual
+    // para las fotos de material y de partos.
+    // whereUuid: solo se aceptan UUID; cualquier otra cosa responde 404.
+    // name(): nombre de la ruta, para generar su dirección con route().
+    Route::post('/animales/{animal}/fotos', [FotoController::class, 'store'])
+        ->whereUuid('animal')
+        ->name('animales.fotos.store');
+
+    Route::controller(FotoController::class)
+        ->prefix('fotos/{foto}')
+        ->whereUuid('foto')
+        ->group(function () {
+            Route::get('/', 'show')->name('fotos.show');
+            Route::get('/miniatura', 'miniatura')->name('fotos.miniatura');
+            Route::delete('/', 'destroy')->name('fotos.destroy');
+        });
 });

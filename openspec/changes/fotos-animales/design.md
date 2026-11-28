@@ -37,7 +37,7 @@ Una sola tabla para las fotos de cualquier ficha. Laravel lo resuelve con una **
 | Columna | Tipo | Notas |
 |---|---|---|
 | `id` | UUID, clave primaria | Lo genera el cliente |
-| `ficha_type`, `ficha_id` | string + UUID, índice | Dueño de la foto (`uuidMorphs('ficha')`) |
+| `ficha_type`, `ficha_id` | string(20) + UUID | Dueño de la foto (columnas a mano, sin el índice extra de `uuidMorphs`) |
 | `tipo` | string(10) | `cara` \| `costado` \| `galeria` (enumeración `TipoFoto`) |
 | `archivo` | string | Ruta **relativa a la carpeta de la ficha** (ver decisión 4) |
 | `tomada_el` | datetime | Cuándo se hizo la foto (no cuándo se subió) |
@@ -109,6 +109,9 @@ Toda la lógica de archivos va en `app/Servicios/AlmacenFotos.php`, para que la 
 - **Borrar** (`borrar($foto)`): solo fotos de tipo `galeria`. Borra la fila y, después, sus dos archivos.
 - **Renombrar la carpeta** (`renombrarCarpeta($antes, $despues)`): si existe la carpeta antigua, la mueve entera a la nueva. Si la carpeta nueva ya existiera (restos de algo anterior), lanza un error en vez de mezclar fotos.
 - **Fecha futura**: si `tomada_el` llega en el futuro (relojes del móvil y del PC desajustados), se guarda la hora actual en lugar de rechazar la foto.
+- **Fecha del nombre y zona horaria**: la app trabaja en UTC, y una foto hecha a las 00:30 hora local sería del día anterior en UTC. Por eso el móvil envía `tomada_el` **con su desfase horario** (por ejemplo `2026-11-28T00:30:00+01:00`): la fecha del nombre del archivo se toma tal cual (la que veía el móvil) y en la base de datos se guarda la hora convertida a UTC. Al pasar una cara o un costado a la galería, la fecha del nombre nuevo se toma del nombre anterior, no de la base de datos, para que no cambie.
+- **Nunca se sobrescribe**: si al escribir o mover un archivo ya existe otro con ese nombre, se lanza un error (y se deshace lo hecho) en lugar de pisarlo.
+- **Errores con respuesta propia**: borrar una cara o un costado lanza `FotoNoBorrable` (la API responde 422) y no poder renombrar una carpeta lanza `CarpetaFotosNoRenombrable` (409). Cada excepción sabe cómo responder (`render()`), así que los controladores no tienen que capturarlas.
 
 ### 6. Renombrado al corregir el código oficial
 
@@ -130,10 +133,13 @@ En `AnimalController::update`, el guardado del animal y el renombrado de su carp
   - `id`: obligatorio, UUID, no repetido en `fotos`.
   - `tipo`: obligatorio, `cara`, `costado` o `galeria`.
   - `tomada_el`: opcional, fecha válida (si falta, la hora actual).
-  - `foto`: obligatoria, JPEG (`mimetypes:image/jpeg`), máximo **3 MB** y **2560 × 2560 px**, sin metadatos.
-  - `miniatura`: obligatoria, JPEG, máximo **300 KB** y **640 × 640 px**, sin metadatos.
+  - `foto`: obligatoria, JPEG (`mimetypes:image/jpeg`), máximo **3 MB** y **2560 × 2560 px**.
+  - `miniatura`: obligatoria, JPEG, máximo **300 KB** y **640 × 640 px**.
   - Mensajes en castellano.
-- **Regla `JpegSinMetadatos`**: recorre las cabeceras del JPEG hasta el comienzo de la imagen y rechaza el archivo si tiene un bloque EXIF o XMP (segmento `APP1`). Es una segunda barrera: si algún día una foto llegara sin pasar por la preparación del móvil, no se guardaría con su GPS.
+- **Metadatos**: el servidor no los comprueba. Se eliminan solo en el móvil, al redibujar la foto (decisión 2); con dos usuarios que suben siempre desde la app, no hace falta una segunda barrera.
+  - **Alternativa descartada**: una regla de validación que recorriera las cabeceras del JPEG y rechazara los bloques EXIF o XMP. Se quitó porque añadía complejidad sin necesidad real, y su clase de apoyo para las pruebas (que insertaba un bloque EXIF falso en un JPEG) la detectaba el antivirus del PC de desarrollo como sospechosa.
+- **Sin sesión, siempre 401**: por defecto Laravel redirige a los usuarios sin sesión a una ruta `login`, que aquí no existe, y respondía 500 a las peticiones que no piden JSON (como una etiqueta `<img>` con la sesión caducada). Con `redirectGuestsTo()` en `bootstrap/app.php`, las rutas `/api` no redirigen y responden 401 en JSON.
+- **Archivo descartado por PHP**: si la foto supera `upload_max_filesize` del `php.ini`, PHP la descarta antes de llegar a Laravel; la API responde 422 con "No se ha podido recibir la foto; puede que sea demasiado grande." El `php.ini` debe permitir al menos 4 MB por archivo (`upload_max_filesize`) y 8 MB por petición (`post_max_size`).
 - **Servir los archivos**: `Storage::disk('fotos')->response(...)` con `Content-Type: image/jpeg` y `Cache-Control: private, max-age=31536000, immutable`. El contenido de una foto nunca cambia (al pasar a la galería solo cambia su ruta), así que el navegador puede guardarla en caché indefinidamente. Si falta el archivo, 404.
 - **`FotoResource`**: `id`, `tipo`, `tomada_el`, `ancho`, `alto`, `autor` (`id` y `nombre`, o nulo), `url` y `url_miniatura` (rutas relativas, `/api/fotos/{id}` y `/api/fotos/{id}/miniatura`).
 - **Cambios en el censo**:
@@ -167,9 +173,10 @@ En `AnimalController::update`, el guardado del animal y el renombrado de su carp
 ### 11. Imágenes de prueba
 
 - **Backend**: imágenes JPEG reales generadas con GD mediante `UploadedFile::fake()->image('foto.jpg', ancho, alto)`. Son imágenes dibujadas al vuelo (un rectángulo de color), nunca fotos reales, y GD no les pone metadatos.
-  - Para la foto **con metadatos**, una clase de apoyo `Tests\Soporte\ImagenesDePrueba` toma una imagen generada con GD e inserta un bloque EXIF falso (segmento `APP1`) justo después del inicio del archivo.
+  - Se generan directamente en cada prueba, sin clase de apoyo ni manipular los bytes del archivo.
+  - Las pruebas usan el canal de log `null` (en `phpunit.xml`): los errores esperados, como el de la carpeta de destino ocupada, no se escriben en `storage/logs/laravel.log`.
   - Para la foto **demasiado pesada** se usa `->size(kilobytes)`, que hace que Laravel vea el archivo con ese tamaño sin tener que generar varios MB.
-  - El disco se sustituye por uno temporal con `Storage::fake('fotos')`, así que las pruebas nunca escriben en la carpeta de fotos de desarrollo.
+  - En **todas** las pruebas, la clase base `Tests\TestCase` apunta el disco `fotos` a una carpeta nueva dentro de la carpeta temporal del sistema (`sys_get_temp_dir()`) y la borra al terminar. No se usa `Storage::fake('fotos')` porque siempre escribe dentro del proyecto (`storage/framework/testing`), y en Windows, con el proyecto en Documentos, la protección contra ransomware del antivirus bloquea que se muevan o borren imágenes ahí. Así ninguna prueba escribe en el proyecto ni en la carpeta de fotos de desarrollo, y el disco conserva el resto de su configuración real (`throw: true`).
 - **Frontend**: los `ArrayBuffer` con EXIF para probar la lectura de la fecha se construyen en las propias pruebas; `createImageBitmap` y el canvas se simulan, porque Vitest (jsdom) no tiene canvas real.
 - GD es un requisito solo del entorno de desarrollo para las pruebas: la app no lo usa, así que no hace falta en la imagen de Docker de la instalación de uso.
 
@@ -186,10 +193,11 @@ El diseño de este cambio ya lo facilita: UUID generado en el cliente, preparaci
 ## Risks / Trade-offs
 
 - [Sanctum decide si una petición usa la sesión mirando las cabeceras `Origin` o `Referer`; una etiqueta `<img>` no envía `Origin`] → El navegador sí envía `Referer` en las peticiones de imágenes del mismo origen. Se comprobará a mano en el navegador y con el móvil; si fallara, se cargarían las imágenes con `peticion()` como `Blob` y `URL.createObjectURL`.
-- [Algún navegador podría añadir un bloque EXIF al exportar desde el canvas, y la regla `JpegSinMetadatos` rechazaría sus fotos] → Se prueba en los navegadores reales del móvil y del PC durante la verificación manual.
+- [El servidor no comprueba los metadatos: una foto subida sin pasar por la preparación de la app (por ejemplo, llamando a la API a mano) se guardaría con su GPS] → Solo pueden subir los dos usuarios con sesión, siempre desde la app, y las fotos nunca salen del PC de casa; se acepta. La verificación manual con el móvil comprueba que la foto guardada no tiene metadatos.
 - [Fotos HEIC de iPhone] → Al elegir con `accept="image/*"`, iOS las convierte a JPEG; si un navegador no puede decodificar el archivo, se avisa sin subir nada.
 - [Móviles con poca memoria al preparar varias fotos grandes] → La cola prepara y sube de una en una y libera cada `ImageBitmap` y cada URL temporal al terminar.
 - [Un fallo al borrar los archivos de una foto ya borrada en la base de datos deja un archivo huérfano] → Se registra en el log; no afecta a la app. Es preferible a lo contrario (una fila sin archivo).
+- [En Windows, la protección contra ransomware del antivirus bloquea mover, renombrar o borrar imágenes dentro de Documentos, donde está el proyecto] → Las pruebas usan la carpeta temporal del sistema, y el README recomienda poner `FOTOS_RUTA` fuera de Documentos en desarrollo.
 - [El renombrado de la carpeta falla (archivo abierto en Windows, carpeta destino existente)] → La edición se deshace entera y se avisa con un 409; se puede reintentar.
 - [La fecha leída de `lastModified` puede ser la de la copia del archivo y no la de la foto] → Solo se usa si la foto no tiene fecha EXIF, que es poco habitual en fotos de móvil.
 
