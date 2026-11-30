@@ -1,0 +1,50 @@
+/* Dos opciones grandes, una al lado de otra */
+.selector-foto {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--espacio-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.selector-foto li {
+  display: flex;
+}
+
+.selector-foto__opcion {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--espacio-2);
+  min-height: 112px;
+  padding: var(--espacio-3) var(--espacio-2);
+  font: inherit;
+  font-weight: 700;
+  color: var(--color-texto);
+  background: var(--color-superficie);
+  border: 1px solid var(--color-borde-campo);
+  border-radius: var(--radio-tarjeta);
+  cursor: pointer;
+}
+
+.selector-foto__opcion:hover {
+  border-color: var(--color-principal);
+}
+
+.selector-foto__opcion:active {
+  background: var(--color-principal-suave);
+}
+
+.selector-foto__icono {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  color: var(--color-principal);
+  background: var(--color-principal-suave);
+  border-radius: 12px;
+}

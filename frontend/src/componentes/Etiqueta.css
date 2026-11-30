@@ -1,6 +1,8 @@
 .etiqueta {
   display: inline-flex;
   align-items: center;
+  /* Separación entre un icono (opcional) y el texto */
+  gap: 4px;
   padding: 6px var(--espacio-3);
   font-size: 0.875rem; /* 14px */
   font-weight: 600;

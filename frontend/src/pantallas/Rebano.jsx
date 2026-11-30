@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { List, Plus, RefreshCw, SearchX } from 'lucide-react'
+import { Camera, List, Plus, RefreshCw, SearchX } from 'lucide-react'
 import { useSearchParams } from 'react-router'
 import Aviso from '../componentes/Aviso.jsx'
 import Boton from '../componentes/Boton.jsx'
@@ -9,6 +9,7 @@ import EstadoVacio from '../componentes/EstadoVacio.jsx'
 import GrupoOpciones from '../componentes/GrupoOpciones.jsx'
 import { useCenso } from '../censo/contexto.js'
 import { filtrarAnimales } from '../censo/filtrarAnimales.js'
+import { animalesSinFotos } from '../censo/fotosPendientes.js'
 import TarjetaAnimal from '../censo/TarjetaAnimal.jsx'
 import './Rebano.css'
 
@@ -101,6 +102,9 @@ function Rebano() {
 
   const listo = estado === 'listo'
 
+  // Animales activos a los que les falta alguna foto de identificación
+  const sinFotos = useMemo(() => animalesSinFotos(animales), [animales])
+
   return (
     <>
       <CabeceraPantalla
@@ -112,6 +116,19 @@ function Rebano() {
           </Boton>
         }
       />
+
+      {/* Atajo para completar las fotos de identificación sobre el terreno.
+          El número es de todo el censo, sin la búsqueda ni los filtros. */}
+      {listo && sinFotos.length > 0 && (
+        <Boton
+          variante="secundario"
+          icono={Camera}
+          to="/rebano/sin-fotos"
+          bloque
+        >
+          Ovejas sin fotos ({sinFotos.length})
+        </Boton>
+      )}
 
       <div className="rebano__controles">
         <CampoBusqueda

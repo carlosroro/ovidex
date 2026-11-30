@@ -187,12 +187,18 @@ Este cambio funciona solo con conexión al PC. Queda anotado lo que habrá que a
 - [ ] **Fotos y miniaturas guardadas en el móvil** (IndexedDB con Dexie, como `Blob`) para poder verlas sin conexión: las miniaturas de todo el rebaño y las fotos completas que se hayan abierto o descargado, pidiendo almacenamiento persistente al navegador.
 - [ ] **Fotos hechas sin cobertura a la cola de pendientes**: se preparan igual (tamaño, miniatura, sin metadatos), se guardan en el móvil con su UUID, su tipo, su fecha y su ficha, se muestran en la ficha marcadas como *pendientes* y se suben al sincronizar. No se borran del móvil hasta que el PC confirma que las ha guardado.
 - [ ] **Sustituciones y borrados pendientes**: la sustitución de cara o costado y el borrado de fotos de la galería hechos sin conexión también tendrán que ir a la cola. La regla de sustitución seguirá aplicándose en el servidor al sincronizar.
+- [ ] **Prueba en el móvil real** (con la app instalada como PWA): en este cambio solo se ha comprobado desde el PC. Queda por probar en el móvil:
+  - **Cámara**: que "Hacer foto" abre la cámara trasera, que "Elegir del móvil" permite elegir varias, y que una foto hecha en vertical se ve y se guarda derecha.
+  - **Uso con el dedo**: tamaño de los botones, deslizar en el visor, menús inferiores y la cola de subidas con varias fotos.
+  - **Sesión desde la wifi**: que las fotos y miniaturas (`<img src="/api/fotos/…">`) se cargan con la sesión del móvil a través de la wifi de casa (riesgo de Sanctum con la cabecera `Referer`, ver Riesgos).
+  - El recorrido "Ovejas sin fotos" completo sobre el terreno.
 
 El diseño de este cambio ya lo facilita: UUID generado en el cliente, preparación de la imagen en el móvil y subida de una en una.
 
 ## Risks / Trade-offs
 
-- [Sanctum decide si una petición usa la sesión mirando las cabeceras `Origin` o `Referer`; una etiqueta `<img>` no envía `Origin`] → El navegador sí envía `Referer` en las peticiones de imágenes del mismo origen. Se comprobará a mano en el navegador y con el móvil; si fallara, se cargarían las imágenes con `peticion()` como `Blob` y `URL.createObjectURL`.
+- [Sanctum decide si una petición usa la sesión mirando las cabeceras `Referer` u `Origin`; una etiqueta `<img>` no envía `Origin`] → El navegador sí envía `Referer` en las peticiones de imágenes del mismo origen. **Comprobado en el navegador del PC**: dentro de la app las fotos y miniaturas se cargan con la sesión. Falta comprobarlo en el móvil (fase 2); si fallara, se cargarían las imágenes con `peticion()` como `Blob` y `URL.createObjectURL`.
+- **Comportamiento conocido y aceptado: las fotos solo se ven dentro de la app.** Abrir la dirección de una foto (`/api/fotos/{id}`) suelta en una pestaña, o recargarla, responde 401 aunque haya sesión iniciada. Al escribir la dirección o recargar, el navegador no envía `Referer` ni `Origin`, así que Sanctum (`EnsureFrontendRequestsAreStateful::fromFrontend()`) no trata la petición como del frontend, no usa la cookie de sesión y la ruta protegida la rechaza. La primera vez puede verse la foto porque sale de la caché del navegador. No se cambia: la app no necesita abrir fotos sueltas y así la protección es más estricta.
 - [El servidor no comprueba los metadatos: una foto subida sin pasar por la preparación de la app (por ejemplo, llamando a la API a mano) se guardaría con su GPS] → Solo pueden subir los dos usuarios con sesión, siempre desde la app, y las fotos nunca salen del PC de casa; se acepta. La verificación manual con el móvil comprueba que la foto guardada no tiene metadatos.
 - [Fotos HEIC de iPhone] → Al elegir con `accept="image/*"`, iOS las convierte a JPEG; si un navegador no puede decodificar el archivo, se avisa sin subir nada.
 - [Móviles con poca memoria al preparar varias fotos grandes] → La cola prepara y sube de una en una y libera cada `ImageBitmap` y cada URL temporal al terminar.

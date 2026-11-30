@@ -1,5 +1,10 @@
-import { describe, expect, it } from 'vitest'
-import { calcularEdad, formatearFecha, formatearNacimiento } from './fechas.js'
+import { describe, expect, it, vi } from 'vitest'
+import {
+  calcularEdad,
+  fechaIsoConDesfase,
+  formatearFecha,
+  formatearNacimiento,
+} from './fechas.js'
 
 // "Hoy" fijo para que las pruebas no dependan del día en que se ejecutan
 // (mes 10 = noviembre: en JavaScript los meses empiezan en 0)
@@ -68,5 +73,32 @@ describe('calcularEdad', () => {
 
   it('una fecha futura no da una edad negativa', () => {
     expect(calcularEdad('2026-12-01', 'exacta', HOY)).toBe('Menos de 1 mes')
+  })
+})
+
+describe('fechaIsoConDesfase', () => {
+  it('escribe la hora local con el desfase y representa el mismo instante', () => {
+    const fecha = new Date(2026, 10, 28, 0, 30, 5)
+
+    const texto = fechaIsoConDesfase(fecha)
+
+    // La parte de la hora es la del móvil, no la de UTC
+    expect(texto.slice(0, 19)).toBe('2026-11-28T00:30:05')
+    expect(texto).toMatch(/[+-]\d{2}:\d{2}$/)
+    // Leído de nuevo, es exactamente el mismo instante
+    expect(new Date(texto).getTime()).toBe(fecha.getTime())
+  })
+
+  it.each([
+    [-60, '+01:00'],
+    [-120, '+02:00'],
+    [0, '+00:00'],
+    [300, '-05:00'],
+    [-330, '+05:30'],
+  ])('desfase de %i minutos → %s', (minutosHastaUtc, esperado) => {
+    const fecha = new Date(2026, 10, 28, 12, 0, 0)
+    vi.spyOn(fecha, 'getTimezoneOffset').mockReturnValue(minutosHastaUtc)
+
+    expect(fechaIsoConDesfase(fecha).slice(19)).toBe(esperado)
   })
 })

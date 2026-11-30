@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { listarAnimales } from '../api/animales.js'
 import BarraNavegacion from '../componentes/BarraNavegacion.jsx'
 import CensoProvider from '../censo/CensoProvider.jsx'
-import { CensoContext } from '../censo/contexto.js'
+import { CensoContext, useCenso } from '../censo/contexto.js'
 import Rebano from './Rebano.jsx'
 
 vi.mock('../api/animales.js', () => ({ listarAnimales: vi.fn() }))
@@ -21,6 +21,9 @@ function animal(numero, cambios = {}) {
     fecha_nacimiento: null,
     precision_nacimiento: 'desconocida',
     estado: 'activa',
+    // Por defecto con sus dos fotos: las pruebas de fotos cambian esto
+    tiene_foto_cara: true,
+    tiene_foto_costado: true,
     ...cambios,
   }
 }
@@ -302,20 +305,152 @@ describe('Rebaño', () => {
   })
 })
 
-describe('Rutas del rebaño', () => {
-  it.each(['/rebano/id-1', '/rebano/nuevo', '/rebano/id-1/editar'])(
-    'en %s, "Rebaño" aparece destacado en la barra',
-    (ruta) => {
-      render(
-        <MemoryRouter initialEntries={[ruta]}>
-          <BarraNavegacion />
-        </MemoryRouter>,
-      )
+describe('Fotos pendientes en Rebaño', () => {
+  const tarjeta = (nombre) =>
+    screen.getByRole('link', { name: new RegExp(nombre) })
 
-      expect(screen.getByRole('link', { name: 'Rebaño' })).toHaveAttribute(
-        'aria-current',
-        'page',
+  it('cada animal activo indica qué foto de identificación le falta', () => {
+    pintar({
+      animales: [
+        animal(1, { nombre_o_numero: 'Con las dos' }),
+        animal(2, {
+          nombre_o_numero: 'Sin ninguna',
+          tiene_foto_cara: false,
+          tiene_foto_costado: false,
+        }),
+        animal(3, {
+          nombre_o_numero: 'Sin costado',
+          tiene_foto_costado: false,
+        }),
+        animal(4, { nombre_o_numero: 'Sin cara', tiene_foto_cara: false }),
+      ],
+    })
+
+    expect(tarjeta('Sin ninguna')).toHaveTextContent('Sin fotos')
+    expect(tarjeta('Sin costado')).toHaveTextContent('Falta costado')
+    expect(tarjeta('Sin cara')).toHaveTextContent('Falta cara')
+    expect(tarjeta('Con las dos')).not.toHaveTextContent(/Sin fotos|Falta/)
+  })
+
+  it('un animal de baja no muestra la etiqueta de fotos', () => {
+    pintar({
+      ruta: '/rebano?estado=baja',
+      animales: [
+        animal(2, {
+          nombre_o_numero: 'Prueba Baja',
+          estado: 'baja',
+          tiene_foto_cara: false,
+          tiene_foto_costado: false,
+        }),
+      ],
+    })
+
+    expect(tarjeta('Prueba Baja')).toHaveTextContent('Baja')
+    expect(tarjeta('Prueba Baja')).not.toHaveTextContent(/Sin fotos|Falta/)
+  })
+
+  it('el botón "Ovejas sin fotos" cuenta todo el censo y lleva al recorrido', async () => {
+    pintar({
+      animales: [
+        animal(1, { tiene_foto_cara: false }),
+        animal(2, { sexo: 'macho', tiene_foto_costado: false }),
+        animal(3, { tiene_foto_cara: false, tiene_foto_costado: false }),
+        animal(4),
+        // De baja: no cuenta
+        animal(5, { estado: 'baja', tiene_foto_cara: false }),
+      ],
+    })
+
+    const boton = screen.getByRole('link', { name: 'Ovejas sin fotos (3)' })
+
+    // Con un filtro, el número sigue siendo el de todo el censo
+    await userEvent.click(screen.getByRole('radio', { name: 'Hembras' }))
+    expect(
+      screen.getByRole('link', { name: 'Ovejas sin fotos (3)' }),
+    ).toBeInTheDocument()
+    await userEvent.type(buscador(), '4')
+    expect(
+      screen.getByRole('link', { name: 'Ovejas sin fotos (3)' }),
+    ).toBeInTheDocument()
+
+    await userEvent.click(boton)
+    expect(direccion()).toBe('/rebano/sin-fotos')
+  })
+
+  it('si a ningún animal activo le falta una foto, no hay botón', () => {
+    pintar({
+      animales: [
+        animal(1),
+        animal(2, { estado: 'baja', tiene_foto_cara: false }),
+      ],
+    })
+
+    expect(
+      screen.queryByRole('link', { name: /Ovejas sin fotos/ }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('al subir la foto que faltaba, la etiqueta desaparece sin recargar el censo', async () => {
+    const sinCostado = animal(7, {
+      nombre_o_numero: 'Prueba Siete',
+      tiene_foto_costado: false,
+    })
+    listarAnimales.mockResolvedValue([sinCostado])
+
+    // Hace lo mismo que la cola de subidas al terminar: guarda en el censo
+    // la ficha recargada, ya con su foto de costado
+    function SimularSubida() {
+      const { guardarEnCenso } = useCenso()
+      return (
+        <button
+          type="button"
+          onClick={() =>
+            guardarEnCenso({ ...sinCostado, tiene_foto_costado: true })
+          }
+        >
+          Simular subida
+        </button>
       )
-    },
-  )
+    }
+
+    render(
+      <MemoryRouter initialEntries={['/rebano']}>
+        <CensoProvider>
+          {rutas()}
+          <SimularSubida />
+        </CensoProvider>
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText('Falta costado')).toBeInTheDocument()
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Simular subida' }),
+    )
+
+    expect(screen.queryByText('Falta costado')).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('link', { name: /Ovejas sin fotos/ }),
+    ).not.toBeInTheDocument()
+    expect(listarAnimales).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('Rutas del rebaño', () => {
+  it.each([
+    '/rebano/id-1',
+    '/rebano/nuevo',
+    '/rebano/id-1/editar',
+    '/rebano/sin-fotos',
+  ])('en %s, "Rebaño" aparece destacado en la barra', (ruta) => {
+    render(
+      <MemoryRouter initialEntries={[ruta]}>
+        <BarraNavegacion />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByRole('link', { name: 'Rebaño' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+  })
 })

@@ -1,0 +1,36 @@
+/* La tarjeta del animal usa los estilos de la ficha (FichaAnimal.css) */
+
+.recorrido__cargando {
+  padding: var(--espacio-6) 0;
+  text-align: center;
+  color: var(--color-texto-atenuado);
+}
+
+/*
+ * Nombre del animal: es un h2 (el h1 de la pantalla es "Ovejas sin fotos"),
+ * pero se ve como el título de la ficha, para reconocerlo de un vistazo.
+ */
+.recorrido__nombre {
+  font-size: 1.875rem;
+  font-weight: 800;
+  letter-spacing: -0.4px;
+  overflow-wrap: anywhere;
+}
+
+.recorrido__nombre:focus {
+  outline: none;
+}
+
+/* "Ver ficha" y "Siguiente", uno al lado del otro y del mismo ancho */
+.recorrido__acciones {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--espacio-3);
+}
+
+.recorrido__final,
+.recorrido__error {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-4);
+}

@@ -42,43 +42,43 @@
 
 ## 6. Preparación de la imagen en el frontend
 
-- [ ] 6.1 Permitir `FormData` como cuerpo en `peticion()` (sin convertir a JSON ni fijar `Content-Type`) y un tiempo de espera configurable; pruebas en `cliente.test.js`
-- [ ] 6.2 Crear `src/utilidades/imagen.js` con `calcularDimensiones(ancho, alto, ladoMaximo)` y sus pruebas (grande, pequeña, vertical, cuadrada)
-- [ ] 6.3 Añadir `leerFechaExif(arrayBuffer)` (`DateTimeOriginal`, si no `DateTime`; nulo si no hay o el archivo no es JPEG) con pruebas sobre bytes construidos en la propia prueba
-- [ ] 6.4 Añadir `prepararFoto(archivo)`: fecha (EXIF → `lastModified` → ahora), devuelta como texto ISO con el desfase horario del móvil (por ejemplo `2026-11-28T00:30:00+01:00`), `createImageBitmap` con orientación, foto de 1920 px y miniatura de 480 px en JPEG, liberando el `ImageBitmap`; error "Este formato de imagen no se puede usar" si no se puede decodificar
-- [ ] 6.5 Pruebas de `prepararFoto` con `createImageBitmap` y canvas simulados: tamaños, calidad, formato JPEG, orden de las fechas y error de formato
-- [ ] 6.6 Crear `src/api/fotos.js` con `subirFoto()` y `borrarFoto()`
+- [x] 6.1 Permitir `FormData` como cuerpo en `peticion()` (sin convertir a JSON ni fijar `Content-Type`) y un tiempo de espera configurable; pruebas en `cliente.test.js`
+- [x] 6.2 Crear `src/utilidades/imagen.js` con `calcularDimensiones(ancho, alto, ladoMaximo)` y sus pruebas (grande, pequeña, vertical, cuadrada)
+- [x] 6.3 Añadir `leerFechaExif(arrayBuffer)` (`DateTimeOriginal`, si no `DateTime`; nulo si no hay o el archivo no es JPEG) con pruebas sobre bytes construidos en la propia prueba
+- [x] 6.4 Añadir `prepararFoto(archivo)`: fecha (EXIF → `lastModified` → ahora), devuelta como texto ISO con el desfase horario del móvil (por ejemplo `2026-11-28T00:30:00+01:00`), `createImageBitmap` con orientación, foto de 1920 px y miniatura de 480 px en JPEG, liberando el `ImageBitmap`; error "Este formato de imagen no se puede usar" si no se puede decodificar
+- [x] 6.5 Pruebas de `prepararFoto` con `createImageBitmap` y canvas simulados: tamaños, calidad, formato JPEG, orden de las fechas y error de formato
+- [x] 6.6 Crear `src/api/fotos.js` con `subirFoto()` y `borrarFoto()`
 
 ## 7. Componentes de fotos
 
-- [ ] 7.1 Crear `SelectorFoto` ("Hacer foto" con `capture="environment"` y "Elegir del móvil", con selección múltiple opcional) sobre `MenuInferior`
-- [ ] 7.2 Crear el hook `useSubidasFotos`: cola de una en una, vista previa local, estados (pendiente, subiendo, error), reintentar, liberar las URL temporales, recargar la ficha y actualizar los indicadores en el censo
-- [ ] 7.3 Crear `HuecoFoto` (vacío con "Sin foto", miniatura, subiendo y error con "Reintentar")
-- [ ] 7.4 Crear `GaleriaFotos` ("Galería (n)", "+ Añadir foto", cuadrícula de 3 columnas, subidas en curso con "Subiendo 2 de 5" y estado vacío)
-- [ ] 7.5 Crear `VisorFotos` con `<dialog>` modal: foto, tipo, fecha, autor, anterior y siguiente (botones, flechas y deslizar), cerrar con foco devuelto, "Sustituir" en cara y costado y "Borrar" con confirmación en la galería
-- [ ] 7.6 Añadir `guardarFotosEnCenso` (o equivalente) en `CensoProvider` para actualizar los indicadores de un animal
-- [ ] 7.7 Revisar los componentes en modo claro y oscuro y en ancho de móvil
-- [ ] 7.8 Pruebas: `SelectorFoto` (atributos de los dos campos, múltiple solo cuando toca), `HuecoFoto`, `GaleriaFotos` (orden, contador, vacío, varias subidas, error y reintentar) y `VisorFotos` (navegación, Escape, sin "Borrar" en cara, confirmar, cancelar sin petición y error al borrar)
+- [x] 7.1 Crear `SelectorFoto` ("Hacer foto" con `capture="environment"` y "Elegir del móvil", con selección múltiple opcional) sobre `MenuInferior`
+- [x] 7.2 Crear el hook `useSubidasFotos`: cola de una en una, vista previa local, estados (pendiente, subiendo, error), reintentar, liberar las URL temporales, recargar la ficha y actualizar los indicadores en el censo
+- [x] 7.3 Crear `HuecoFoto` (vacío con "Sin foto", miniatura, subiendo y error con "Reintentar")
+- [x] 7.4 Crear `GaleriaFotos` ("Galería (n)", "+ Añadir foto", cuadrícula de 3 columnas, subidas en curso con "Subiendo 2 de 5" y estado vacío)
+- [x] 7.5 Crear `VisorFotos` con `<dialog>` modal: foto, tipo, fecha, autor, anterior y siguiente (botones, flechas y deslizar), cerrar con foco devuelto, "Sustituir" en cara y costado y "Borrar" con confirmación en la galería
+- [x] 7.6 Actualizar los indicadores de fotos en el censo reutilizando `guardarEnCenso()` de `CensoProvider` con la ficha recargada (sin su lista de fotos), sin añadir funciones nuevas
+- [x] 7.7 Revisar los componentes en modo claro y oscuro y en ancho de móvil
+- [x] 7.8 Pruebas: `SelectorFoto` (atributos de los dos campos, múltiple solo cuando toca), `HuecoFoto`, `GaleriaFotos` (orden, contador, vacío, varias subidas, error y reintentar) y `VisorFotos` (navegación, Escape, sin "Borrar" en cara, confirmar, cancelar sin petición y error al borrar)
 
 ## 8. Ficha del animal
 
-- [ ] 8.1 Sustituir los huecos vacíos de `FichaAnimal` por `HuecoFoto` de cara y costado
-- [ ] 8.2 Añadir `GaleriaFotos` en la pestaña Datos, entre los datos y las notas, y el visor compartido por huecos y galería
-- [ ] 8.3 Pruebas en `FichaAnimal.test.jsx`: huecos con y sin foto, sustituir (la anterior aparece en la galería tras recargar la ficha) y galería
+- [x] 8.1 Sustituir los huecos vacíos de `FichaAnimal` por `HuecoFoto` de cara y costado
+- [x] 8.2 Añadir `GaleriaFotos` en la pestaña Datos, entre los datos y las notas, y el visor compartido por huecos y galería
+- [x] 8.3 Pruebas en `FichaAnimal.test.jsx`: huecos con y sin foto, sustituir (la anterior aparece en la galería tras recargar la ficha) y galería
 
 ## 9. Rebaño y recorrido "Ovejas sin fotos"
 
-- [ ] 9.1 Añadir en `TarjetaAnimal` la etiqueta de aviso "Sin fotos", "Falta cara" o "Falta costado" solo en animales activos
-- [ ] 9.2 Añadir en Rebaño el botón "Ovejas sin fotos (n)", calculado sobre todo el censo y oculto si n es 0
-- [ ] 9.3 Añadir la ruta `/rebano/sin-fotos` en `App.jsx` (antes de `/rebano/:id`) y comprobar que "Rebaño" queda destacado
-- [ ] 9.4 Crear `RecorridoSinFotos`: lista fijada al entrar, animal actual con crotal destacado, "3 de 12", huecos de foto, "Siguiente", "Ver ficha" y mensajes de final
-- [ ] 9.5 Pruebas en `Rebano.test.jsx`: etiquetas (dos fotos, una, ninguna, baja), contador con filtros, botón oculto y etiqueta que desaparece tras subir
-- [ ] 9.6 Pruebas `RecorridoSinFotos.test.jsx`: orden, posición, completar sin salir de la lista, saltar, ver ficha, bajas excluidas, los dos mensajes de final y recarga
+- [x] 9.1 Añadir en `TarjetaAnimal` la etiqueta de aviso "Sin fotos", "Falta cara" o "Falta costado" solo en animales activos
+- [x] 9.2 Añadir en Rebaño el botón "Ovejas sin fotos (n)", calculado sobre todo el censo y oculto si n es 0
+- [x] 9.3 Añadir la ruta `/rebano/sin-fotos` en `App.jsx` (antes de `/rebano/:id`) y comprobar que "Rebaño" queda destacado
+- [x] 9.4 Crear `RecorridoSinFotos`: lista fijada al entrar, animal actual con crotal destacado, "3 de 12", huecos de foto, "Siguiente", "Ver ficha" y mensajes de final
+- [x] 9.5 Pruebas en `Rebano.test.jsx`: etiquetas (dos fotos, una, ninguna, baja), contador con filtros, botón oculto y etiqueta que desaparece tras subir
+- [x] 9.6 Pruebas `RecorridoSinFotos.test.jsx`: orden, posición, completar sin salir de la lista, saltar, ver ficha, bajas excluidas, los dos mensajes de final y recarga
 
 ## 10. Comprobación final
 
-- [ ] 10.1 Ejecutar `npm test`, `npm run lint` y `npm run format:check` en el frontend y `php artisan test` en el backend
-- [ ] 10.2 Probar en el navegador del PC: subir, sustituir, ver en el visor, borrar y corregir un código oficial (comprobando la carpeta en el explorador), usando imágenes inventadas
-- [ ] 10.3 Probar con el móvil en la wifi de casa: hacer foto, elegir varias, orientación vertical y recorrido "Ovejas sin fotos"; comprobar que las imágenes se cargan con la sesión y que la foto guardada no tiene metadatos
-- [ ] 10.4 Borrar las fotos de prueba creadas durante la comprobación manual
+- [x] 10.1 Ejecutar `npm test`, `npm run lint` y `npm run format:check` en el frontend y `php artisan test` en el backend
+- [x] 10.2 Probar en el navegador del PC: subir, sustituir, ver en el visor, borrar y corregir un código oficial (comprobando la carpeta en el explorador), usando imágenes inventadas
+- [x] 10.3 Comprobar desde el PC, con una foto vertical hecha con el móvil (con la ubicación activada) y pasada al PC: subirla desde la ficha y verificar que el archivo guardado no lleva metadatos EXIF ni GPS y que se guarda derecho (más alto que ancho). La prueba en el móvil real queda para la fase 2 (ver design.md)
+- [x] 10.4 Borrar las fotos de prueba creadas durante la comprobación manual
 - [x] 10.5 Actualizar el README con `FOTOS_RUTA` (fuera de Documentos en Windows, y por qué), dónde se guardan las fotos en desarrollo, la carpeta temporal de las pruebas y que las pruebas del backend necesitan la extensión GD activada en `php.ini`

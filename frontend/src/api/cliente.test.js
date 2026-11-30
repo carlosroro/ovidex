@@ -103,6 +103,56 @@ describe('peticion', () => {
     expect(rutasPedidas()).toEqual(['/api/usuario'])
     expect(fetch.mock.calls[0][1].headers['X-XSRF-TOKEN']).toBeUndefined()
   })
+
+  it('envía un FormData tal cual, sin Content-Type y con el token CSRF', async () => {
+    ponerCookie('token')
+    fetch.mockResolvedValueOnce(respuesta(201, { data: {} }))
+    const formulario = new FormData()
+    formulario.append('tipo', 'cara')
+
+    await peticion('/api/animales/1/fotos', {
+      metodo: 'POST',
+      cuerpo: formulario,
+    })
+
+    const [, opciones] = fetch.mock.calls[0]
+    // El mismo objeto, sin convertir a JSON
+    expect(opciones.body).toBe(formulario)
+    // El navegador pondrá el Content-Type con el separador del multipart
+    expect(opciones.headers['Content-Type']).toBeUndefined()
+    expect(opciones.headers['X-XSRF-TOKEN']).toBe('token')
+  })
+
+  it('si el token CSRF caduca, repite el envío del mismo FormData', async () => {
+    ponerCookie('viejo')
+    fetch
+      .mockResolvedValueOnce(respuesta(419))
+      .mockImplementationOnce(async () => {
+        ponerCookie('nuevo')
+        return respuesta(204)
+      })
+      .mockResolvedValueOnce(respuesta(201, { data: {} }))
+    const formulario = new FormData()
+
+    await peticion('/api/animales/1/fotos', {
+      metodo: 'POST',
+      cuerpo: formulario,
+    })
+
+    expect(fetch.mock.calls[2][1].body).toBe(formulario)
+    expect(fetch.mock.calls[2][1].headers['X-XSRF-TOKEN']).toBe('nuevo')
+  })
+
+  it('usa el tiempo de espera indicado, o 15 segundos por defecto', async () => {
+    const tiempo = vi.spyOn(AbortSignal, 'timeout')
+    fetch.mockResolvedValue(respuesta(200, {}))
+
+    await peticion('/api/usuario')
+    await peticion('/api/usuario', { esperaMs: 60000 })
+
+    expect(tiempo.mock.calls).toEqual([[15000], [60000]])
+    tiempo.mockRestore()
+  })
 })
 
 describe('sesión caducada: solo si el servidor lo dice', () => {
