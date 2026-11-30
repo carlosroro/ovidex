@@ -4,7 +4,7 @@
 Mostrar la ficha de un animal tipo DNI, con su código oficial destacado, sus datos principales, su madre y su padre, y pestañas para las secciones de la ficha.
 ## Requirements
 ### Requirement: Ficha tipo DNI
-La ficha de un animal (`/rebano/:id`) SHALL mostrar, en una tarjeta destacada: dos huecos para las fotos de cara y de costado (vacíos, con el texto "Sin foto" y sin acción), el tipo de animal, el nombre o número como encabezado principal (o los últimos 4 dígitos del crotal si no tiene), una etiqueta de estado ("Activa" o "Baja"), el código oficial agrupado (`ES 0000 0000 0001`) en un bloque destacado con el título "Código oficial", y etiquetas de sexo, edad (si se conoce), tipo de identificador electrónico y reproductor (si lo es). La ficha MUST verse correctamente en modo claro y oscuro.
+La ficha de un animal (`/rebano/:id`) SHALL mostrar, en una tarjeta destacada: dos huecos para las fotos de cara y de costado (con la miniatura de la foto actual o, si no la hay, el texto "Sin foto", y con el funcionamiento descrito en la capacidad de fotos de la ficha), el tipo de animal, el nombre o número como encabezado principal (o los últimos 4 dígitos del crotal si no tiene), una etiqueta de estado ("Activa" o "Baja"), el código oficial agrupado (`ES 0000 0000 0001`) en un bloque destacado con el título "Código oficial", y etiquetas de sexo, edad (si se conoce), tipo de identificador electrónico y reproductor (si lo es). La ficha MUST verse correctamente en modo claro y oscuro.
 
 #### Scenario: Ficha de una oveja
 - **WHEN** el usuario abre la ficha de una hembra activa con nombre, fecha exacta y bolo ruminal
@@ -26,9 +26,13 @@ La ficha de un animal (`/rebano/:id`) SHALL mostrar, en una tarjeta destacada: d
 - **WHEN** el animal tiene una fecha de nacimiento con precisión de mes o de año de hace unos 5 años
 - **THEN** la etiqueta de edad es "≈ 5 años"
 
-#### Scenario: Huecos de foto
-- **WHEN** el usuario abre cualquier ficha
+#### Scenario: Huecos de foto sin fotos
+- **WHEN** el usuario abre la ficha de un animal sin fotos de identificación
 - **THEN** ve los huecos "Cara" y "Costado" con el texto "Sin foto"
+
+#### Scenario: Huecos de foto con fotos
+- **WHEN** el usuario abre la ficha de un animal con foto de cara y de costado
+- **THEN** los huecos "Cara" y "Costado" muestran sus miniaturas
 
 ### Requirement: Pestañas de la ficha
 La ficha SHALL tener las pestañas Datos, Reproducción, Sanidad e Historial, con Datos seleccionada al abrirla. Las pestañas Reproducción, Sanidad e Historial MUST mostrar que su contenido llegará próximamente. Las pestañas MUST poder usarse con lector de pantalla y con las flechas del teclado.

@@ -1,15 +1,18 @@
-import { useEffect, useState } from 'react'
-import {
-  Camera,
-  ChevronLeft,
-  CircleHelp,
-  Clock,
-  Pencil,
-  RefreshCw,
-} from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { ChevronLeft, CircleHelp, Clock, Pencil, RefreshCw } from 'lucide-react'
 import { Link, useLocation, useParams } from 'react-router'
 import { obtenerAnimal } from '../api/animales.js'
 import { ErrorApi } from '../api/cliente.js'
+import { borrarFoto } from '../api/fotos.js'
+import {
+  fotoDeTipo,
+  fotosDeGaleria,
+  fotosParaVisor,
+} from '../fotos/fotosAnimal.js'
+import GaleriaFotos from '../fotos/GaleriaFotos.jsx'
+import HuecoFoto from '../fotos/HuecoFoto.jsx'
+import { useSubidasFotos } from '../fotos/useSubidasFotos.js'
+import VisorFotos from '../fotos/VisorFotos.jsx'
 import Aviso from '../componentes/Aviso.jsx'
 import Boton from '../componentes/Boton.jsx'
 import EstadoVacio from '../componentes/EstadoVacio.jsx'
@@ -81,7 +84,49 @@ function ContenidoFicha({ id }) {
     setIntento((n) => n + 1)
   }
 
+  // ---- Fotos ----
+
+  // Tras cada subida, la cola recarga la ficha y la deja aquí
+  const alActualizar = useCallback(
+    (actualizado) => setCarga({ estado: 'listo', animal: actualizado }),
+    [],
+  )
+  const fotos = useSubidasFotos(id, alActualizar)
+
+  // Posición de la foto abierta en el visor, o null si está cerrado
+  const [indiceVisor, setIndiceVisor] = useState(null)
+  const cerrarVisor = useCallback(() => setIndiceVisor(null), [])
+
   const { animal } = carga
+  const listaFotos = animal?.fotos ?? []
+  const fotosVisor = fotosParaVisor(listaFotos)
+
+  function abrirFoto(foto) {
+    setIndiceVisor(fotosVisor.findIndex((otra) => otra.id === foto.id))
+  }
+
+  // Desde el visor: se cierra y la foto nueva entra en la cola
+  function sustituir(tipo, archivos) {
+    setIndiceVisor(null)
+    fotos.anadir(archivos, tipo)
+  }
+
+  /*
+   * Borra una foto de la galería. Si el servidor no puede, el error llega al
+   * visor, que lo muestra. Si puede, la foto se quita de la ficha en el acto
+   * (aunque falle la recarga posterior) y después se recarga la ficha.
+   */
+  async function borrar(foto) {
+    await borrarFoto(foto.id)
+    setCarga((actual) => ({
+      ...actual,
+      animal: {
+        ...actual.animal,
+        fotos: actual.animal.fotos.filter((otra) => otra.id !== foto.id),
+      },
+    }))
+    await fotos.recargar()
+  }
 
   return (
     <>
@@ -140,7 +185,22 @@ function ContenidoFicha({ id }) {
 
       {carga.estado === 'listo' && (
         <>
-          <TarjetaDni animal={animal} />
+          <TarjetaDni
+            animal={animal}
+            huecos={['cara', 'costado'].map((tipo) => (
+              <HuecoFoto
+                key={tipo}
+                tipo={tipo}
+                foto={fotoDeTipo(listaFotos, tipo)}
+                // Si se han elegido varias seguidas, se muestra la última
+                subida={fotos.subidas.findLast((s) => s.tipo === tipo)}
+                alElegir={(archivos) => fotos.anadir(archivos, tipo)}
+                alAbrir={() => abrirFoto(fotoDeTipo(listaFotos, tipo))}
+                alReintentar={fotos.reintentar}
+                alQuitar={fotos.quitar}
+              />
+            ))}
+          />
           <Pestanas
             etiqueta="Secciones de la ficha"
             seleccionada={pestana}
@@ -153,6 +213,21 @@ function ContenidoFicha({ id }) {
                   <PestanaDatos
                     animal={animal}
                     estadoNavegacion={estadoNavegacion}
+                    galeria={
+                      <GaleriaFotos
+                        fotos={fotosDeGaleria(listaFotos)}
+                        subidas={fotos.subidas.filter(
+                          (s) => s.tipo === 'galeria',
+                        )}
+                        progreso={fotos.progreso}
+                        alElegir={(archivos) =>
+                          fotos.anadir(archivos, 'galeria')
+                        }
+                        alAbrir={abrirFoto}
+                        alReintentar={fotos.reintentar}
+                        alQuitar={fotos.quitar}
+                      />
+                    }
                   />
                 ),
               },
@@ -171,6 +246,14 @@ function ContenidoFicha({ id }) {
             ]}
           />
           <PieModificacion animal={animal} />
+          <VisorFotos
+            fotos={fotosVisor}
+            indice={indiceVisor}
+            alCambiarIndice={setIndiceVisor}
+            alCerrar={cerrarVisor}
+            alSustituir={sustituir}
+            alBorrar={borrar}
+          />
         </>
       )}
     </>
@@ -178,10 +261,10 @@ function ContenidoFicha({ id }) {
 }
 
 /*
- * Tarjeta principal: fotos (aún vacías), tipo, nombre, estado, código
- * oficial destacado y etiquetas.
+ * Tarjeta principal: huecos de las fotos de cara y costado, tipo, nombre,
+ * estado, código oficial destacado y etiquetas.
  */
-function TarjetaDni({ animal }) {
+function TarjetaDni({ animal, huecos }) {
   const edad = calcularEdad(
     animal.fecha_nacimiento,
     animal.precision_nacimiento,
@@ -190,11 +273,7 @@ function TarjetaDni({ animal }) {
 
   return (
     <section className="ficha-dni" aria-labelledby="ficha-titulo">
-      {/* Las fotos llegarán en otro cambio: de momento, huecos vacíos */}
-      <div className="ficha-dni__fotos">
-        <HuecoFoto tipo="Cara" />
-        <HuecoFoto tipo="Costado" />
-      </div>
+      <div className="ficha-dni__fotos">{huecos}</div>
 
       <div className="ficha-dni__datos">
         <div className="ficha-dni__cabecera">
@@ -239,26 +318,12 @@ function TarjetaDni({ animal }) {
   )
 }
 
-function HuecoFoto({ tipo }) {
-  return (
-    <div className="ficha-dni__foto">
-      <Camera size={32} strokeWidth={1.6} aria-hidden="true" />
-      <span>
-        <span className="solo-lectores">Foto de {tipo.toLowerCase()}: </span>
-        Sin foto
-      </span>
-      <span className="ficha-dni__foto-tipo" aria-hidden="true">
-        {tipo}
-      </span>
-    </div>
-  )
-}
-
 /*
  * Pestaña Datos: lista de definición (<dl>), la forma correcta de presentar
- * pares "nombre: valor". Madre y padre son enlaces a sus fichas.
+ * pares "nombre: valor". Madre y padre son enlaces a sus fichas. Después, la
+ * galería de fotos y las notas, como en el mockup.
  */
-function PestanaDatos({ animal, estadoNavegacion }) {
+function PestanaDatos({ animal, estadoNavegacion, galeria }) {
   const progenitor = (otro) =>
     otro ? (
       <Link to={`/rebano/${otro.id}`} state={estadoNavegacion}>
@@ -289,6 +354,8 @@ function PestanaDatos({ animal, estadoNavegacion }) {
           </div>
         ))}
       </dl>
+
+      {galeria}
 
       {animal.notas && (
         <section className="ficha-datos__notas" aria-labelledby="ficha-notas">

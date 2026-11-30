@@ -1,7 +1,7 @@
 /*
  * Cliente de la API de Ovidex. Todas las pantallas hablan con Laravel a
  * través de peticion(), que se encarga de:
- * - enviar y recibir JSON;
+ * - enviar y recibir JSON (o enviar archivos con un FormData);
  * - la protección CSRF (cookie XSRF-TOKEN → cabecera X-XSRF-TOKEN);
  * - un tiempo máximo de espera;
  * - avisar cuando el servidor dice que la sesión ha caducado.
@@ -56,22 +56,30 @@ export function alPerderSesion(funcion) {
  * Hace una petición a la API y devuelve el JSON de la respuesta
  * (o null si no tiene contenido). Si algo va mal, lanza un ErrorApi.
  * - metodo: 'GET' (por defecto), 'POST', 'PUT', 'PATCH' o 'DELETE'.
- * - cuerpo: datos que se envían como JSON (opcional).
+ * - cuerpo: datos que se envían como JSON, o un FormData para enviar
+ *   archivos (opcional).
  * - avisarSiCaduca: false para no avisar de sesión perdida ante un 401
  *   (por ejemplo, en el propio login o al comprobar si hay sesión).
+ * - esperaMs: tiempo máximo de espera en milisegundos (por ejemplo, más
+ *   largo para subir fotos).
  */
 export async function peticion(
   ruta,
-  { metodo = 'GET', cuerpo, avisarSiCaduca = true } = {},
+  {
+    metodo = 'GET',
+    cuerpo,
+    avisarSiCaduca = true,
+    esperaMs = ESPERA_MAXIMA_MS,
+  } = {},
 ) {
-  let respuesta = await enviar(ruta, metodo, cuerpo)
+  let respuesta = await enviar(ruta, metodo, cuerpo, esperaMs)
 
   // 419: el token CSRF ha caducado. Se pide uno nuevo y se repite una vez.
   // Pasa, por ejemplo, cuando la sesión normal caducó y la cookie
   // "recordarme" ha creado otra: el usuario sigue identificado.
   if (respuesta.status === 419) {
     await pedirTokenCsrf()
-    respuesta = await enviar(ruta, metodo, cuerpo)
+    respuesta = await enviar(ruta, metodo, cuerpo, esperaMs)
   }
 
   if (respuesta.ok) {
@@ -92,10 +100,16 @@ export async function peticion(
 
 // Envía una petición. Un fallo de red o un tiempo agotado se convierten
 // en un ErrorApi de tipo 'red' (y no avisan de sesión perdida).
-async function enviar(ruta, metodo, cuerpo) {
+async function enviar(ruta, metodo, cuerpo, esperaMs) {
   const cabeceras = { Accept: 'application/json' }
 
-  if (cuerpo !== undefined) cabeceras['Content-Type'] = 'application/json'
+  // Con un FormData (archivos) no se pone Content-Type: lo pone el navegador
+  // con el "separador" que delimita cada parte. Si se pusiera a mano,
+  // faltaría el separador y Laravel no podría leer los archivos.
+  const esFormulario = cuerpo instanceof FormData
+  if (cuerpo !== undefined && !esFormulario) {
+    cabeceras['Content-Type'] = 'application/json'
+  }
 
   if (METODOS_QUE_MODIFICAN.includes(metodo)) {
     if (!leerCookie('XSRF-TOKEN')) await pedirTokenCsrf()
@@ -103,11 +117,15 @@ async function enviar(ruta, metodo, cuerpo) {
     if (token) cabeceras['X-XSRF-TOKEN'] = token
   }
 
-  return conTiempoMaximo(ruta, {
-    method: metodo,
-    headers: cabeceras,
-    body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
-  })
+  let body
+  if (esFormulario) body = cuerpo
+  else if (cuerpo !== undefined) body = JSON.stringify(cuerpo)
+
+  return conTiempoMaximo(
+    ruta,
+    { method: metodo, headers: cabeceras, body },
+    esperaMs,
+  )
 }
 
 // Pide a Laravel la cookie XSRF-TOKEN (llega en la respuesta)
@@ -118,13 +136,13 @@ async function pedirTokenCsrf() {
   })
 }
 
-async function conTiempoMaximo(ruta, opciones) {
+async function conTiempoMaximo(ruta, opciones, esperaMs = ESPERA_MAXIMA_MS) {
   try {
     return await fetch(ruta, {
       ...opciones,
       // Envía las cookies (sesión, XSRF-TOKEN) a nuestro propio origen
       credentials: 'same-origin',
-      signal: AbortSignal.timeout(ESPERA_MAXIMA_MS),
+      signal: AbortSignal.timeout(esperaMs),
     })
   } catch (error) {
     throw new ErrorApi({ tipo: 'red', causa: error })

@@ -38,6 +38,21 @@ return [
             'report' => false,
         ],
 
+        // Fotos de las fichas (animales; más adelante material y partos).
+        // Disco privado: no tiene "url", así que no hay ninguna dirección
+        // pública; la API las sirve solo a usuarios con sesión.
+        // FOTOS_RUTA permite guardarlas fuera del proyecto en la instalación
+        // de uso. Si no se define, van a storage/app/private/fotos, que git
+        // ignora.
+        // throw: true para que un fallo al escribir o mover un archivo lance
+        // un error en lugar de devolver false sin avisar.
+        'fotos' => [
+            'driver' => 'local',
+            'root' => env('FOTOS_RUTA') ?: storage_path('app/private/fotos'),
+            'throw' => true,
+            'report' => false,
+        ],
+
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),

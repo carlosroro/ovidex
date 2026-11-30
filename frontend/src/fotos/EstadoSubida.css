@@ -1,0 +1,66 @@
+/* Capa que cubre la vista previa de una foto en cola */
+.estado-subida {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--espacio-1);
+  padding: var(--espacio-2);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: #ffffff;
+  text-align: center;
+  /* Oscurece la vista previa para que el texto se lea en los dos modos */
+  background: rgb(0 0 0 / 55%);
+}
+
+.estado-subida--error {
+  background: rgb(0 0 0 / 75%);
+}
+
+.estado-subida__mensaje {
+  margin: 0;
+  line-height: 1.25;
+}
+
+.estado-subida__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--espacio-1);
+}
+
+.estado-subida__boton {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 0 var(--espacio-2);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: #1b2420;
+  background: #ffffff;
+  border: 0;
+  border-radius: var(--radio-pequeno);
+  cursor: pointer;
+}
+
+.estado-subida__giro {
+  animation: estado-subida-girar 1s linear infinite;
+}
+
+@keyframes estado-subida-girar {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Quien prefiera menos movimiento ve el icono quieto */
+@media (prefers-reduced-motion: reduce) {
+  .estado-subida__giro {
+    animation: none;
+  }
+}

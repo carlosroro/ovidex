@@ -15,7 +15,8 @@ Aplicación web para la gestión de una explotación de ganado ovino: censo de a
 
 ## Requisitos
 
-- PHP 8.3 o superior, con las extensiones `pdo_mysql`, `pdo_sqlite`, `mbstring`, `openssl` y `fileinfo` (y, opcionalmente, `intl`, que necesitan algunos comandos de Artisan como `db:table`)
+- PHP 8.3 o superior, con las extensiones `pdo_mysql`, `pdo_sqlite`, `mbstring`, `openssl`, `fileinfo` y `gd` (y, opcionalmente, `intl`, que necesitan algunos comandos de Artisan como `db:table`). `gd` solo la usan las pruebas, para generar imágenes; en Windows se activa quitando el `;` de la línea `extension=gd` del `php.ini`.
+- En el `php.ini`, `upload_max_filesize = 4M` o más y `post_max_size = 8M` o más, para poder subir fotos (cada foto puede ocupar hasta 3 MB). El valor de fábrica de `upload_max_filesize` (2M) no basta. Después de cambiarlo hay que reiniciar `php artisan serve`.
 - Composer 2
 - Node.js 20 o superior y npm
 - Docker Desktop
@@ -43,7 +44,7 @@ docker compose -p ovidex-dev up -d
 cd backend
 composer install
 Copy-Item .env.example .env
-notepad .env        # DB_PASSWORD (la misma que en el .env de la raíz) y SEEDER_PASSWORD
+notepad .env        # DB_PASSWORD (la misma que en el .env de la raíz), SEEDER_PASSWORD y FOTOS_RUTA
 php artisan key:generate
 php artisan migrate --seed
 php artisan serve
@@ -55,6 +56,14 @@ php artisan serve
   - Un rebaño de 30 animales con crotales de prueba consecutivos (`ES 0000 0000 0001` a `ES 0000 0000 0030`): carneros reproductores, ovejas con madre y padre, y fechas de nacimiento con todas las precisiones.
 
 La API queda en http://127.0.0.1:8000. Comprobación: http://127.0.0.1:8000/api/estado
+
+#### Carpeta de las fotos
+
+Las fotos de los animales se guardan en la carpeta indicada en `FOTOS_RUTA` (en `backend/.env`), con una subcarpeta por animal (`ovejas/<código oficial>/`). No son accesibles por ninguna dirección pública: la API solo las sirve a usuarios con sesión.
+
+- Si `FOTOS_RUTA` está vacía, se usa `backend/storage/app/private/fotos`, que git ignora.
+- **En Windows, conviene que `FOTOS_RUTA` apunte a una carpeta fuera de Documentos** (por ejemplo `C:\ovidex-dev\fotos`, con una ruta absoluta). No uses `C:\ovidex-datos`: queda reservada para los datos reales de la instalación de uso, para que nunca se mezclen fotos de prueba con las reales. Algunos antivirus, como Norton, tienen una protección contra ransomware que vigila las imágenes de Documentos y bloquea que un programa las mueva, renombre o borre. La app hace justo eso al sustituir una foto de cara o costado (la anterior se mueve a la galería), al borrar fotos de la galería y al corregir un código oficial (se renombra la carpeta del animal). Si el proyecto está en Documentos y las fotos se guardan dentro de él, esas acciones fallarían.
+- Las fotos de desarrollo son de prueba; nunca uses fotos reales de la explotación en el entorno de desarrollo.
 
 #### Añadir solo el rebaño de prueba
 
@@ -132,6 +141,8 @@ Cierra **todas** las sesiones de ese usuario en todos sus dispositivos y anula e
 | `frontend/` | `npm run test:vigilar` | Pruebas del frontend, repitiéndose al guardar cambios |
 
 Las pruebas del frontend usan Vitest y Testing Library, y no necesitan el backend arrancado ni el `.env` del frontend.
+
+Las pruebas del backend que trabajan con fotos generan imágenes al momento (necesitan la extensión `gd`) y las guardan en una carpeta nueva dentro de la carpeta temporal del sistema, que se borra al terminar cada prueba. Nunca escriben en el proyecto ni en la carpeta de `FOTOS_RUTA`, así que no les afecta la protección contra ransomware del antivirus. Tampoco escriben en el log de desarrollo (`storage/logs/laravel.log`).
 
 ## Comandos útiles
 

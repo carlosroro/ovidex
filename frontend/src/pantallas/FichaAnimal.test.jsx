@@ -1,12 +1,25 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { obtenerAnimal } from '../api/animales.js'
 import { ErrorApi } from '../api/cliente.js'
+import { borrarFoto, subirFoto } from '../api/fotos.js'
+import { CensoContext } from '../censo/contexto.js'
+import { fotoDePrueba } from '../pruebas/fotos.js'
+import { prepararFoto } from '../utilidades/imagen.js'
 import FichaAnimal from './FichaAnimal.jsx'
 
 vi.mock('../api/animales.js', () => ({ obtenerAnimal: vi.fn() }))
+vi.mock('../api/fotos.js', () => ({ subirFoto: vi.fn(), borrarFoto: vi.fn() }))
+// Se simula solo prepararFoto (jsdom no puede dibujar imágenes)
+vi.mock('../utilidades/imagen.js', async (original) => ({
+  ...(await original()),
+  prepararFoto: vi.fn(),
+}))
+
+// Función del censo que la ficha llama al cambiar las fotos
+const guardarEnCenso = vi.fn()
 
 // Datos inventados con la forma de la respuesta de GET /api/animales/{id}
 function animal(cambios = {}) {
@@ -39,6 +52,9 @@ function animal(cambios = {}) {
     modificado_por: { id: 'u2', nombre: 'Usuario de Prueba Dos' },
     created_at: '2026-11-01T10:00:00+01:00',
     updated_at: '2026-11-20T10:00:00+01:00',
+    tiene_foto_cara: false,
+    tiene_foto_costado: false,
+    fotos: [],
     ...cambios,
   }
 }
@@ -56,14 +72,16 @@ function Direccion() {
 
 function pintar({ ruta = '/rebano/id-15', estado } = {}) {
   render(
-    <MemoryRouter initialEntries={[{ pathname: ruta, state: estado }]}>
-      <Routes>
-        <Route path="/rebano" element={<h1>Lista</h1>} />
-        <Route path="/rebano/:id" element={<FichaAnimal />} />
-        <Route path="/rebano/:id/editar" element={<h1>Editar</h1>} />
-      </Routes>
-      <Direccion />
-    </MemoryRouter>,
+    <CensoContext value={{ guardarEnCenso }}>
+      <MemoryRouter initialEntries={[{ pathname: ruta, state: estado }]}>
+        <Routes>
+          <Route path="/rebano" element={<h1>Lista</h1>} />
+          <Route path="/rebano/:id" element={<FichaAnimal />} />
+          <Route path="/rebano/:id/editar" element={<h1>Editar</h1>} />
+        </Routes>
+        <Direccion />
+      </MemoryRouter>
+    </CensoContext>,
   )
 }
 
@@ -106,16 +124,16 @@ describe('Ficha del animal', () => {
     expect(etiquetas).toHaveTextContent('Bolo ruminal')
   })
 
-  it('los huecos de foto están vacíos', async () => {
+  it('sin fotos, los huecos de cara y costado dicen "Sin foto"', async () => {
     obtenerAnimal.mockResolvedValue(animal())
     pintar()
     await titulo()
 
     expect(
-      screen.getByText('Foto de cara:', { exact: false }),
+      screen.getByRole('button', { name: 'Añadir foto de cara (sin foto)' }),
     ).toBeInTheDocument()
     expect(
-      screen.getByText('Foto de costado:', { exact: false }),
+      screen.getByRole('button', { name: 'Añadir foto de costado (sin foto)' }),
     ).toBeInTheDocument()
     expect(screen.getAllByText('Sin foto')).toHaveLength(2)
   })
@@ -375,5 +393,313 @@ describe('Ficha del animal', () => {
 
     expect(await titulo()).toHaveTextContent('Prueba 15')
     expect(obtenerAnimal).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('Fotos en la ficha', () => {
+  const CARA = fotoDePrueba({
+    id: 'cara-1',
+    tipo: 'cara',
+    tomada_el: '2026-05-10T10:00:00+00:00',
+  })
+  const COSTADO = fotoDePrueba({
+    id: 'costado-1',
+    tipo: 'costado',
+    tomada_el: '2026-05-10T10:05:00+00:00',
+  })
+  const GALERIA_RECIENTE = fotoDePrueba({
+    id: 'galeria-2',
+    tomada_el: '2026-11-15T10:00:00+00:00',
+  })
+  const GALERIA_ANTIGUA = fotoDePrueba({
+    id: 'galeria-1',
+    tomada_el: '2026-06-01T10:00:00+00:00',
+  })
+
+  const archivo = (nombre) => new File(['x'], nombre, { type: 'image/jpeg' })
+  const galeria = () =>
+    screen.getByRole('heading', { name: /^Galería/ }).closest('section')
+  const visor = () => screen.getByRole('dialog', { name: 'Visor de fotos' })
+
+  beforeEach(() => {
+    obtenerAnimal.mockReset()
+    guardarEnCenso.mockReset()
+    subirFoto.mockReset()
+    borrarFoto.mockReset()
+    // jsdom no tiene URL.createObjectURL ni puede preparar imágenes
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:vista-previa')
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+    prepararFoto.mockResolvedValue({
+      foto: new Blob(['foto']),
+      miniatura: new Blob(['mini']),
+      tomadaEl: '2026-11-28T10:00:00+01:00',
+    })
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('los huecos muestran las miniaturas de la cara y el costado', async () => {
+    obtenerAnimal.mockResolvedValue(animal({ fotos: [CARA, COSTADO] }))
+    pintar()
+    await titulo()
+
+    const cara = screen.getByRole('button', {
+      name: 'Ver foto de cara del 10/05/2026',
+    })
+    expect(cara.querySelector('img')).toHaveAttribute(
+      'src',
+      '/api/fotos/cara-1/miniatura',
+    )
+    expect(
+      screen.getByRole('button', {
+        name: 'Ver foto de costado del 10/05/2026',
+      }),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Sin foto')).not.toBeInTheDocument()
+  })
+
+  it('la galería va en la pestaña Datos, entre los datos y las notas', async () => {
+    obtenerAnimal.mockResolvedValue(
+      animal({
+        notas: 'Nota inventada.',
+        fotos: [CARA, GALERIA_RECIENTE, GALERIA_ANTIGUA],
+      }),
+    )
+    pintar()
+    await titulo()
+
+    expect(
+      screen.getByRole('heading', { name: 'Galería (2)' }),
+    ).toBeInTheDocument()
+    const miniaturas = within(galeria()).getAllByRole('button', {
+      name: /^Ver/,
+    })
+    expect(miniaturas.map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Ver foto de galería del 15/11/2026',
+      'Ver foto de galería del 01/06/2026',
+    ])
+
+    // Orden dentro de la pestaña: datos, galería y notas
+    const lista = screen.getByRole('tabpanel').querySelector('dl')
+    const notas = screen.getByRole('heading', { name: 'Notas' })
+    const siguiente = Node.DOCUMENT_POSITION_FOLLOWING
+    expect(lista.compareDocumentPosition(galeria()) & siguiente).toBeTruthy()
+    expect(galeria().compareDocumentPosition(notas) & siguiente).toBeTruthy()
+  })
+
+  it('el visor recorre cara, costado y galería', async () => {
+    const usuario = userEvent.setup()
+    obtenerAnimal.mockResolvedValue(
+      animal({ fotos: [CARA, COSTADO, GALERIA_RECIENTE] }),
+    )
+    pintar()
+    await titulo()
+
+    await usuario.click(
+      screen.getByRole('button', {
+        name: 'Ver foto de costado del 10/05/2026',
+      }),
+    )
+
+    expect(within(visor()).getByRole('img')).toHaveAttribute(
+      'src',
+      '/api/fotos/costado-1',
+    )
+    expect(within(visor()).getByText('2 de 3')).toBeInTheDocument()
+    await usuario.click(
+      within(visor()).getByRole('button', { name: 'Foto siguiente' }),
+    )
+    expect(within(visor()).getByRole('img')).toHaveAttribute(
+      'src',
+      '/api/fotos/galeria-2',
+    )
+  })
+
+  it('hacer la foto de un hueco vacío la sube y actualiza la ficha y el censo', async () => {
+    const usuario = userEvent.setup()
+    const nuevaCara = fotoDePrueba({
+      id: 'cara-nueva',
+      tipo: 'cara',
+      tomada_el: '2026-11-28T09:00:00+00:00',
+    })
+    obtenerAnimal
+      .mockResolvedValueOnce(animal())
+      .mockResolvedValueOnce(
+        animal({ tiene_foto_cara: true, fotos: [nuevaCara] }),
+      )
+    subirFoto.mockResolvedValue(nuevaCara)
+    pintar()
+    await titulo()
+
+    await usuario.click(
+      screen.getByRole('button', { name: 'Añadir foto de cara (sin foto)' }),
+    )
+    const hueco = screen
+      .getByRole('dialog', { name: 'Foto de cara' })
+      .closest('.hueco-foto__marco')
+    await usuario.upload(
+      within(hueco).getByTestId('campo-camara'),
+      archivo('cara.jpg'),
+    )
+
+    expect(
+      await screen.findByRole('button', {
+        name: 'Ver foto de cara del 28/11/2026',
+      }),
+    ).toBeInTheDocument()
+    expect(subirFoto).toHaveBeenCalledWith(
+      'id-15',
+      expect.objectContaining({ tipo: 'cara' }),
+    )
+    // Rebaño se entera de que ya tiene cara (sin la lista de fotos)
+    const enCenso = guardarEnCenso.mock.calls[0][0]
+    expect(enCenso).toMatchObject({ id: 'id-15', tiene_foto_cara: true })
+    expect(enCenso).not.toHaveProperty('fotos')
+  })
+
+  it('al sustituir la cara, la anterior aparece en la galería con su fecha', async () => {
+    const usuario = userEvent.setup()
+    const nuevaCara = fotoDePrueba({
+      id: 'cara-nueva',
+      tipo: 'cara',
+      tomada_el: '2026-11-28T09:00:00+00:00',
+    })
+    // Así devuelve el servidor la ficha tras sustituir: la cara anterior ya
+    // es una foto de galería y conserva su fecha
+    const anteriorEnGaleria = { ...CARA, tipo: 'galeria' }
+    obtenerAnimal
+      .mockResolvedValueOnce(animal({ fotos: [CARA] }))
+      .mockResolvedValueOnce(animal({ fotos: [nuevaCara, anteriorEnGaleria] }))
+    subirFoto.mockResolvedValue(nuevaCara)
+    pintar()
+    await titulo()
+    expect(
+      screen.getByRole('heading', { name: 'Galería (0)' }),
+    ).toBeInTheDocument()
+
+    await usuario.click(
+      screen.getByRole('button', { name: 'Ver foto de cara del 10/05/2026' }),
+    )
+    expect(
+      within(visor()).queryByRole('button', { name: 'Borrar' }),
+    ).not.toBeInTheDocument()
+    await usuario.click(
+      within(visor()).getByRole('button', { name: 'Sustituir' }),
+    )
+    await usuario.upload(
+      within(visor()).getByTestId('campo-camara'),
+      archivo('nueva.jpg'),
+    )
+
+    expect(
+      await screen.findByRole('heading', { name: 'Galería (1)' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Ver foto de cara del 28/11/2026' }),
+    ).toBeInTheDocument()
+    expect(
+      within(galeria()).getByRole('button', {
+        name: 'Ver foto de galería del 10/05/2026',
+      }),
+    ).toBeInTheDocument()
+  })
+
+  it('se pueden añadir varias fotos a la galería a la vez', async () => {
+    const usuario = userEvent.setup()
+    const nuevas = [
+      fotoDePrueba({ id: 'g-a' }),
+      fotoDePrueba({ id: 'g-b' }),
+      fotoDePrueba({ id: 'g-c' }),
+    ]
+    obtenerAnimal
+      .mockResolvedValueOnce(animal())
+      .mockResolvedValueOnce(animal({ fotos: nuevas.slice(0, 1) }))
+      .mockResolvedValueOnce(animal({ fotos: nuevas.slice(0, 2) }))
+      .mockResolvedValueOnce(animal({ fotos: nuevas }))
+    subirFoto.mockResolvedValue({})
+    pintar()
+    await titulo()
+
+    await usuario.click(
+      within(galeria()).getByRole('button', { name: 'Añadir foto' }),
+    )
+    await usuario.upload(within(galeria()).getByTestId('campo-galeria'), [
+      archivo('a.jpg'),
+      archivo('b.jpg'),
+      archivo('c.jpg'),
+    ])
+
+    expect(
+      await screen.findByRole('heading', { name: 'Galería (3)' }),
+    ).toBeInTheDocument()
+    expect(subirFoto).toHaveBeenCalledTimes(3)
+    expect(subirFoto.mock.calls.map(([, datos]) => datos.tipo)).toEqual([
+      'galeria',
+      'galeria',
+      'galeria',
+    ])
+  })
+
+  it('borrar una foto de la galería pide confirmación y la quita', async () => {
+    const usuario = userEvent.setup()
+    obtenerAnimal
+      .mockResolvedValueOnce(
+        animal({ fotos: [GALERIA_RECIENTE, GALERIA_ANTIGUA] }),
+      )
+      .mockResolvedValueOnce(animal({ fotos: [GALERIA_ANTIGUA] }))
+    borrarFoto.mockResolvedValue()
+    pintar()
+    await titulo()
+
+    await usuario.click(
+      screen.getByRole('button', {
+        name: 'Ver foto de galería del 15/11/2026',
+      }),
+    )
+    await usuario.click(within(visor()).getByRole('button', { name: 'Borrar' }))
+    expect(
+      within(visor()).getByText('¿Borrar esta foto? No se puede deshacer.'),
+    ).toBeInTheDocument()
+    expect(borrarFoto).not.toHaveBeenCalled()
+
+    await usuario.click(within(visor()).getByRole('button', { name: 'Borrar' }))
+
+    expect(borrarFoto).toHaveBeenCalledWith('galeria-2')
+    expect(
+      await screen.findByRole('heading', { name: 'Galería (1)' }),
+    ).toBeInTheDocument()
+    // El visor pasa a la foto que queda
+    await waitFor(() =>
+      expect(within(visor()).getByRole('img')).toHaveAttribute(
+        'src',
+        '/api/fotos/galeria-1',
+      ),
+    )
+  })
+
+  it('si no se puede borrar, avisa y la foto sigue en la galería', async () => {
+    const usuario = userEvent.setup()
+    obtenerAnimal.mockResolvedValue(animal({ fotos: [GALERIA_RECIENTE] }))
+    borrarFoto.mockRejectedValue(new ErrorApi({ tipo: 'red' }))
+    pintar()
+    await titulo()
+
+    await usuario.click(
+      screen.getByRole('button', {
+        name: 'Ver foto de galería del 15/11/2026',
+      }),
+    )
+    await usuario.click(within(visor()).getByRole('button', { name: 'Borrar' }))
+    await usuario.click(within(visor()).getByRole('button', { name: 'Borrar' }))
+
+    expect(await within(visor()).findByRole('alert')).toHaveTextContent(
+      'No se ha podido borrar la foto',
+    )
+    expect(
+      screen.getByRole('heading', { name: 'Galería (1)' }),
+    ).toBeInTheDocument()
   })
 })

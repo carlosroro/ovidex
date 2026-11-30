@@ -18,6 +18,28 @@ function partesDeFecha(texto) {
 const dosCifras = (numero) => String(numero).padStart(2, '0')
 
 /*
+ * Fecha y hora en formato ISO con el desfase horario del móvil:
+ * "2026-11-28T00:30:00+01:00".
+ *
+ * toISOString() no sirve aquí: siempre da la hora en UTC ("…T23:30:00Z" del
+ * día anterior). Con el desfase, el servidor sabe qué día era en el móvil
+ * (para el nombre del archivo de una foto) y también el instante exacto.
+ */
+export function fechaIsoConDesfase(fecha) {
+  // getTimezoneOffset() da los minutos que hay que SUMAR a la hora local para
+  // llegar a UTC: -60 en invierno en España (UTC+1). Por eso se invierte.
+  const desfase = -fecha.getTimezoneOffset()
+  const signo = desfase >= 0 ? '+' : '-'
+  const minutos = Math.abs(desfase)
+
+  return (
+    `${fecha.getFullYear()}-${dosCifras(fecha.getMonth() + 1)}-${dosCifras(fecha.getDate())}` +
+    `T${dosCifras(fecha.getHours())}:${dosCifras(fecha.getMinutes())}:${dosCifras(fecha.getSeconds())}` +
+    `${signo}${dosCifras(Math.floor(minutos / 60))}:${dosCifras(minutos % 60)}`
+  )
+}
+
+/*
  * Fecha para mostrar: "2021-03-14" → "14/03/2021".
  * Acepta también una fecha con hora (como updated_at, "2026-11-20T10:30:00+01:00"),
  * que se muestra con el día de la zona horaria del móvil.

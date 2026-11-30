@@ -11,6 +11,7 @@ import Login from './pantallas/Login.jsx'
 import Mas from './pantallas/Mas.jsx'
 import NoEncontrada from './pantallas/NoEncontrada.jsx'
 import Rebano from './pantallas/Rebano.jsx'
+import RecorridoSinFotos from './pantallas/RecorridoSinFotos.jsx'
 import RutaProtegida from './sesion/RutaProtegida.jsx'
 
 /*
@@ -37,8 +38,10 @@ function App() {
           <Route index element={<Inicio />} />
           <Route path="rebano">
             <Route index element={<Rebano />} />
-            {/* "nuevo" es una ruta propia: React Router la prefiere a ":id" */}
+            {/* "nuevo" y "sin-fotos" son rutas propias: React Router las
+                prefiere a ":id" */}
             <Route path="nuevo" element={<FormularioAnimal />} />
+            <Route path="sin-fotos" element={<RecorridoSinFotos />} />
             <Route path=":id" element={<FichaAnimal />} />
             <Route path=":id/editar" element={<FormularioAnimal />} />
           </Route>
