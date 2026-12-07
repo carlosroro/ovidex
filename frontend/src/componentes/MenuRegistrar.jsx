@@ -8,7 +8,7 @@ import {
   SquarePlus,
   Syringe,
 } from 'lucide-react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import MenuInferior from './MenuInferior.jsx'
 import './MenuRegistrar.css'
 
@@ -21,7 +21,14 @@ const ACCIONES = [
   { id: 'parto', texto: 'Parto', icono: Baby },
   { id: 'tratamiento', texto: 'Tratamiento', icono: Syringe },
   { id: 'alta', texto: 'Alta', icono: SquarePlus, ruta: '/rebano/nuevo' },
-  { id: 'baja', texto: 'Baja', icono: SquareMinus },
+  // volverA: la pantalla de baja vuelve con "Cancelar" a donde se estaba
+  {
+    id: 'baja',
+    texto: 'Baja',
+    icono: SquareMinus,
+    ruta: '/rebano/baja',
+    conVolverA: true,
+  },
   { id: 'foto', texto: 'Foto', icono: Camera },
   { id: 'compra', texto: 'Compra de alimento', icono: ShoppingCart },
 ]
@@ -34,6 +41,7 @@ const ACCIONES = [
  *   recibiendo el foco y el lector de pantalla pueda leer "Próximamente".
  */
 function MenuRegistrar({ abierto, alCerrar }) {
+  const ubicacion = useLocation()
   // true cuando el menú se cierra porque se va a otra pantalla: entonces el
   // foco no vuelve al botón "Registrar"
   const [navegando, setNavegando] = useState(false)
@@ -47,6 +55,16 @@ function MenuRegistrar({ abierto, alCerrar }) {
     alCerrar()
   }
 
+  /*
+   * Estado que se pasa con el enlace: la pantalla actual como volverA. Si ya
+   * se está en esa pantalla, se conserva el que tenía (si no, "Cancelar"
+   * llevaría a la misma pantalla).
+   */
+  function estadoDe(ruta) {
+    if (ubicacion.pathname === ruta) return ubicacion.state
+    return { volverA: ubicacion.pathname + ubicacion.search }
+  }
+
   return (
     <MenuInferior
       abierto={abierto}
@@ -55,7 +73,7 @@ function MenuRegistrar({ abierto, alCerrar }) {
       devolverFoco={!navegando}
     >
       <ul className="menu-registrar">
-        {ACCIONES.map(({ id, texto, icono: Icono, ruta }) => {
+        {ACCIONES.map(({ id, texto, icono: Icono, ruta, conVolverA }) => {
           const contenido = (
             <>
               <span className="menu-registrar__icono">
@@ -73,6 +91,7 @@ function MenuRegistrar({ abierto, alCerrar }) {
               {ruta ? (
                 <Link
                   to={ruta}
+                  state={conVolverA ? estadoDe(ruta) : undefined}
                   className="menu-registrar__accion menu-registrar__accion--disponible"
                   onClick={ir}
                 >

@@ -1,14 +1,35 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   calcularEdad,
+  fechaDeHoy,
   fechaIsoConDesfase,
   formatearFecha,
+  formatearFechaConPrecision,
   formatearNacimiento,
 } from './fechas.js'
 
 // "Hoy" fijo para que las pruebas no dependan del día en que se ejecutan
 // (mes 10 = noviembre: en JavaScript los meses empiezan en 0)
 const HOY = new Date(2026, 10, 26)
+
+describe('fechaDeHoy', () => {
+  it('da el día local como AAAA-MM-DD', () => {
+    expect(fechaDeHoy(HOY)).toBe('2026-11-26')
+  })
+
+  it('a las 00:30 sigue siendo el día local (no el anterior en UTC)', () => {
+    expect(fechaDeHoy(new Date(2026, 0, 1, 0, 30))).toBe('2026-01-01')
+  })
+})
+
+describe('formatearFechaConPrecision', () => {
+  it('es la misma función que formatea el nacimiento', () => {
+    expect(formatearNacimiento).toBe(formatearFechaConPrecision)
+    expect(formatearFechaConPrecision('2019-05-01', 'mes')).toBe(
+      '05/2019 (aprox.)',
+    )
+  })
+})
 
 describe('formatearFecha', () => {
   it('muestra una fecha AAAA-MM-DD como dd/mm/aaaa', () => {

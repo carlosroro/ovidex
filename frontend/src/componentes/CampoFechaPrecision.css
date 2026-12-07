@@ -1,0 +1,38 @@
+.campo-fecha-precision {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-3);
+}
+
+.campo-fecha-precision__mes-anio-bloque {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-2);
+}
+
+/* Mes y año, uno al lado del otro */
+.campo-fecha-precision__mes-anio {
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  gap: var(--espacio-3);
+  align-items: start;
+}
+
+.campo-fecha-precision__selector {
+  cursor: pointer;
+}
+
+/* Error común al mes y al año, con el mismo aspecto que el de CampoTexto */
+.campo-fecha-precision__error {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-2);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--color-error-texto);
+}
+
+/* El icono no se encoge aunque el mensaje ocupe varias líneas */
+.campo-fecha-precision__error svg {
+  flex-shrink: 0;
+}

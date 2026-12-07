@@ -41,11 +41,18 @@ function Campo({ inicial = null, alCambiar = () => {}, ...props }) {
   )
 }
 
-function pintar({ animales = CENSO, estado = 'listo', ...props } = {}) {
+// estado: el de la carga del censo. estadoAnimal: el filtro del buscador.
+function pintar({
+  animales = CENSO,
+  estado = 'listo',
+  estadoAnimal,
+  ...props
+} = {}) {
   const censo = { animales, estado, recargar: vi.fn(), guardarEnCenso: vi.fn() }
+  const filtro = estadoAnimal ? { estado: estadoAnimal } : {}
   render(
     <CensoContext value={censo}>
-      <Campo {...props} />
+      <Campo {...props} {...filtro} />
     </CensoContext>,
   )
   return censo
@@ -181,6 +188,44 @@ describe('BuscadorAnimal', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Elegir padre' }))
 
     expect(screen.getByText('No hay machos en el censo.')).toBeInTheDocument()
+  })
+
+  describe('para dar de baja: los dos sexos y solo activos', () => {
+    const elegirAnimal = () =>
+      screen.getByRole('dialog', { name: 'Elegir animal' })
+
+    it('ofrece machos y hembras activos, sin los de baja', async () => {
+      pintar({ etiqueta: 'Animal', sexo: undefined, estadoAnimal: 'activa' })
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Elegir animal' }),
+      )
+
+      const nombres = within(elegirAnimal())
+        .getAllByRole('button', { name: /ES 0000/ })
+        .map((boton) => boton.textContent)
+      expect(nombres).toHaveLength(4)
+      expect(nombres.some((t) => t.includes('Carnero Prueba'))).toBe(true)
+      expect(nombres.some((t) => t.includes('Prueba 9'))).toBe(false)
+      expect(within(elegirAnimal()).queryByText('Baja')).not.toBeInTheDocument()
+    })
+
+    it('sin activos lo dice', async () => {
+      pintar({
+        etiqueta: 'Animal',
+        sexo: undefined,
+        estadoAnimal: 'activa',
+        animales: [animal(9, { estado: 'baja' })],
+      })
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Elegir animal' }),
+      )
+
+      expect(
+        screen.getByText('No hay animales activos en el censo.'),
+      ).toBeInTheDocument()
+    })
   })
 
   it('mientras carga el censo lo indica', async () => {

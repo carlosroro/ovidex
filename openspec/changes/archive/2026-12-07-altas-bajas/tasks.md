@@ -56,36 +56,36 @@
 
 ## 7. Datos y componentes del frontend
 
-- [ ] 7.1 Crear `src/api/bajas.js` (`darDeBaja`, `corregirBaja`, `anularBaja`) con sus pruebas
-- [ ] 7.2 Añadir a `textosAnimal.js` los textos de motivos, causas, "No se sabe" y "No consta", y la forma de mostrar una fecha con precisión de la baja, con sus pruebas
-- [ ] 7.3 Sacar los campos de fecha con precisión de `FormularioAnimal` a `CampoFechaPrecision` (con o sin "Desconocida"), sin cambiar el comportamiento del formulario (sus pruebas siguen pasando), y añadir pruebas propias del componente
-- [ ] 7.4 Hacer que `BuscadorAnimal` acepte filtrar por estado y que el sexo sea opcional, con sus pruebas
-- [ ] 7.5 Crear `src/bajas/CamposBaja.jsx` (motivo, fecha exacta o con precisión, causa solo en muertes y detalle con ayuda por motivo) con sus pruebas
+- [x] 7.1 Crear `src/api/bajas.js` (`darDeBaja`, `corregirBaja`, `anularBaja`) con sus pruebas
+- [x] 7.2 Añadir a `textosAnimal.js` los textos de motivos, causas, "No se sabe" y "No consta", y la forma de mostrar una fecha con precisión de la baja, con sus pruebas
+- [x] 7.3 Sacar los campos de fecha con precisión de `FormularioAnimal` a `CampoFechaPrecision` (con o sin "Desconocida"), sin cambiar el comportamiento del formulario (sus pruebas siguen pasando), y añadir pruebas propias del componente
+- [x] 7.4 Hacer que `BuscadorAnimal` acepte filtrar por estado y que el sexo sea opcional, con sus pruebas
+- [x] 7.5 Crear `src/bajas/CamposBaja.jsx` (motivo, fecha exacta o con precisión, causa solo en muertes y detalle con ayuda por motivo) con sus pruebas
 
 ## 8. Pantalla de baja
 
-- [ ] 8.1 Añadir a `App.jsx` las rutas `/rebano/baja`, `/rebano/:id/baja` y `/rebano/:id/baja/editar`
-- [ ] 8.2 Crear `FormularioBaja` para dar de baja: campo Animal (fijado o elegido con el buscador de activos), fecha de hoy por defecto, sin motivo elegido, comprobación antes de enviar, UUID generado en el navegador, botón "Dar de baja" en rojo, "Guardando…", "Cancelar", y al terminar `guardarEnCenso()` y ficha sin dejar el formulario en el historial
-- [ ] 8.3 Añadir el modo "Corregir baja" (datos de la baja vigente, fecha con precisión, botón "Guardar") y el caso de un animal que ya está de baja al abrir `/rebano/:id/baja`
-- [ ] 8.4 Mostrar los errores de la API en su campo y los de `animal_id`, generales, de conexión y del servidor en el aviso de encima del botón
-- [ ] 8.5 Pruebas de `FormularioBaja`: animal fijado, elegir animal (sin bajas en el buscador), sin animal, sin motivo, causa solo en muertes y al cambiar a venta, fecha inicial, baja correcta, animal ya de baja, error de fecha en su campo, error de conexión y corrección de una baja aproximada
+- [x] 8.1 Añadir a `App.jsx` las rutas `/rebano/baja`, `/rebano/:id/baja` y `/rebano/:id/baja/editar`
+- [x] 8.2 Crear `FormularioBaja` para dar de baja: campo Animal (fijado o elegido con el buscador de activos), fecha de hoy por defecto, sin motivo elegido, comprobación antes de enviar, UUID generado en el navegador, botón "Dar de baja" en rojo, "Guardando…", "Cancelar", y al terminar `guardarEnCenso()` y ficha sin dejar el formulario en el historial
+- [x] 8.3 Añadir el modo "Corregir baja" (datos de la baja vigente, fecha con precisión, botón "Guardar") y el caso de un animal que ya está de baja al abrir `/rebano/:id/baja`
+- [x] 8.4 Mostrar los errores de la API en su campo y los de `animal_id`, generales, de conexión y del servidor en el aviso de encima del botón
+- [x] 8.5 Pruebas de `FormularioBaja`: animal fijado, elegir animal (sin bajas en el buscador), sin animal, sin motivo, causa solo en muertes y al cambiar a venta, fecha inicial, baja correcta, animal ya de baja, error de fecha en su campo, error de conexión y corrección de una baja aproximada
 
 ## 9. Ficha, formulario del animal, Rebaño y menú
 
-- [ ] 9.1 En `FichaAnimal`, bloque "De baja" (motivo, fecha, causa, detalle, quién la registró, "Corregir" y "Anular baja") y botón "Dar de baja" al final de la pestaña Datos para los activos
-- [ ] 9.2 Anular desde la ficha con `DialogoConfirmar`: actualizar la ficha y el censo, aviso si el animal ha salido de un lote archivado y aviso de error en el diálogo
-- [ ] 9.3 En la pestaña Datos, filas de compra y procedencia para los comprados, "No consta" en el origen sin saber, y sin etiqueta de identificador electrónico si no se sabe
-- [ ] 9.4 Pruebas de la ficha: baja por muerte, baja aproximada, corregir, anular, cancelar, lote archivado al anular, error al anular, botón "Dar de baja" solo en activos, animal comprado y alta histórica sin datos
-- [ ] 9.5 En `FormularioAnimal`, campos "Fecha de compra" y "Procedencia" con origen comprada (vaciados al cambiar de origen) y su comprobación antes de enviar
-- [ ] 9.6 En `FormularioAnimal`, pregunta "¿Sigue en el rebaño?" en el alta, sección Baja con `CamposBaja`, título "Alta histórica", Lote oculto, "No se sabe" en identificador y origen (también al editar una baja), obligatorios ajustados y envío de los dos UUID en una petición
-- [ ] 9.7 Pruebas del formulario: campos de compra, compra sin fecha, volver a nacida, elegir alta histórica, alta histórica correcta, sin motivo, volver a "Sí", error de la API en la fecha de baja y edición de una baja con "No se sabe"
-- [ ] 9.8 En `TarjetaAnimal`, etiqueta "Baja: venta", "Baja: muerte" o "Baja: sacrificio", con su prueba
-- [ ] 9.9 En `MenuRegistrar`, la acción "Baja" enlaza a `/rebano/baja`; actualizar sus pruebas
+- [x] 9.1 En `FichaAnimal`, bloque "De baja" (motivo, fecha, causa, detalle, quién la registró, "Corregir" y "Anular baja") y botón "Dar de baja" al final de la pestaña Datos para los activos
+- [x] 9.2 Anular desde la ficha con `DialogoConfirmar`: actualizar la ficha y el censo, aviso si el animal ha salido de un lote archivado y aviso de error en el diálogo
+- [x] 9.3 En la pestaña Datos, filas de compra y procedencia para los comprados, "No consta" en el origen sin saber, y sin etiqueta de identificador electrónico si no se sabe
+- [x] 9.4 Pruebas de la ficha: baja por muerte, baja aproximada, corregir, anular, cancelar, lote archivado al anular, error al anular, botón "Dar de baja" solo en activos, animal comprado y alta histórica sin datos
+- [x] 9.5 En `FormularioAnimal`, campos "Fecha de compra" y "Procedencia" con origen comprada (vaciados al cambiar de origen) y su comprobación antes de enviar
+- [x] 9.6 En `FormularioAnimal`, pregunta "¿Sigue en el rebaño?" en el alta, sección Baja con `CamposBaja`, título "Alta histórica", Lote oculto, "No se sabe" en identificador y origen (también al editar una baja), obligatorios ajustados y envío de los dos UUID en una petición
+- [x] 9.7 Pruebas del formulario: campos de compra, compra sin fecha, volver a nacida, elegir alta histórica, alta histórica correcta, sin motivo, volver a "Sí", error de la API en la fecha de baja y edición de una baja con "No se sabe"
+- [x] 9.8 En `TarjetaAnimal`, etiqueta "Baja: venta", "Baja: muerte" o "Baja: sacrificio", con su prueba
+- [x] 9.9 En `MenuRegistrar`, la acción "Baja" enlaza a `/rebano/baja`; actualizar sus pruebas
 
 ## 10. Comprobación final
 
-- [ ] 10.1 Ejecutar las pruebas y el linter del frontend (`npm test` y `npm run lint`) y las del backend
-- [ ] 10.2 Probar a mano en el móvil (o en el modo móvil del navegador), en modo claro y oscuro: dar de baja desde la ficha y desde el menú, corregir, anular (con el lote activo y con el lote archivado), alta por compra y alta histórica con fecha aproximada
+- [x] 10.1 Ejecutar las pruebas y el linter del frontend (`npm test` y `npm run lint`) y las del backend
+- [x] 10.2 Probar a mano en el móvil (o en el modo móvil del navegador), en modo claro y oscuro: dar de baja desde la ficha y desde el menú, corregir, anular (con el lote activo y con el lote archivado), alta por compra y alta histórica con fecha aproximada
   - Revisar que el botón rojo "Dar de baja" no queda junto a "Editar" ni se pulsa por error, y el contraste del bloque "De baja" en los dos modos
   - Comprobar que el buscador del campo Animal abre el teclado numérico y no ofrece bajas
-- [ ] 10.3 Revisar que no hay datos reales en el código, las pruebas ni los seeders
+- [x] 10.3 Revisar que no hay datos reales en el código, las pruebas ni los seeders

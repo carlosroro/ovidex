@@ -96,11 +96,15 @@ Si el animal está de baja, la ficha SHALL mostrar, debajo de la tarjeta princip
 - **THEN** se abre la pantalla "Corregir baja" con los datos de la baja
 
 ### Requirement: Anular la baja desde la ficha
-Al pulsar "Anular baja", la ficha SHALL pedir confirmación con el mensaje "¿Anular la baja? El animal volverá a estar activo." y los botones "Anular baja" y "Cancelar". Al confirmar, MUST anularse la baja y la ficha y el censo en memoria MUST actualizarse con el animal devuelto, ya activo. Si el animal ha quedado sin lote porque su lote estaba archivado, MUST mostrarse un aviso que lo explique. Si falla, MUST mostrarse un aviso de error en el diálogo, sin cerrar la sesión.
+Al pulsar "Anular baja", la ficha SHALL pedir confirmación con el título "¿Anular la baja?", un texto que explique qué va a pasar y los botones "Anular baja" y "Cancelar". El texto MUST decir que el animal volverá al rebaño como activo y, según su lote: si está en un lote archivado, que volverá sin lote porque ese lote está archivado; si está en un lote activo, que seguirá en ese lote; si no tiene lote, que seguirá sin lote. Al confirmar, MUST anularse la baja y la ficha y el censo en memoria MUST actualizarse con el animal devuelto, ya activo. Después MUST mostrarse en la ficha un mensaje de resultado que diga que la baja se ha anulado y, según el animal devuelto, si ha quedado sin lote porque su lote estaba archivado, si sigue en su lote o si sigue sin lote. Si falla, MUST mostrarse un aviso de error en el diálogo, sin cerrar la sesión.
 
 #### Scenario: Anular
-- **WHEN** el usuario pulsa "Anular baja" y confirma
-- **THEN** desaparece el bloque "De baja", la etiqueta de estado pasa a "Activa" y en Rebaño el animal aparece entre los activos sin recargar
+- **WHEN** el usuario pulsa "Anular baja" en un animal de un lote activo y confirma
+- **THEN** desaparece el bloque "De baja", la etiqueta de estado pasa a "Activa", un mensaje dice que la baja se ha anulado y que sigue en su lote, y en Rebaño el animal aparece entre los activos sin recargar
+
+#### Scenario: Explicación antes de anular con el lote archivado
+- **WHEN** el usuario pulsa "Anular baja" en un animal cuyo lote está archivado
+- **THEN** el diálogo explica que el animal volverá al rebaño como activo y que volverá sin lote porque su lote está archivado
 
 #### Scenario: Cancelar
 - **WHEN** el usuario pulsa "Anular baja" y después "Cancelar"
@@ -108,7 +112,7 @@ Al pulsar "Anular baja", la ficha SHALL pedir confirmación con el mensaje "¿An
 
 #### Scenario: Lote archivado
 - **WHEN** el usuario anula la baja de un animal cuyo lote está archivado
-- **THEN** el animal queda activo y sin lote, y un aviso explica que ha salido del lote porque estaba archivado
+- **THEN** el animal queda activo y sin lote, y el mensaje de resultado dice que ha quedado sin lote porque su lote estaba archivado
 
 #### Scenario: Error al anular
 - **WHEN** el usuario confirma la anulación y no se puede conectar con el servidor

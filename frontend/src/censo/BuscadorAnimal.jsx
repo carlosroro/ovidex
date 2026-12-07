@@ -12,11 +12,30 @@ import './BuscadorAnimal.css'
 // Resultados que se pintan de cada vez
 const TRAMO = 50
 
+// Cómo se nombra lo que se ofrece, para el aviso "No hay … en el censo"
+const NOMBRES = {
+  hembra: {
+    todos: 'hembras',
+    activa: 'hembras activas',
+    baja: 'hembras de baja',
+  },
+  macho: { todos: 'machos', activa: 'machos activos', baja: 'machos de baja' },
+  todos: {
+    todos: 'animales',
+    activa: 'animales activos',
+    baja: 'animales de baja',
+  },
+}
+
 /*
- * Campo para elegir otro animal del censo (la madre o el padre).
+ * Campo para elegir un animal del censo (la madre, el padre o el animal que
+ * se da de baja).
  *
- * - etiqueta: "Madre" o "Padre" (título del campo).
- * - sexo: 'hembra' o 'macho'; solo se ofrecen animales de ese sexo.
+ * - etiqueta: "Madre", "Padre" o "Animal" (título del campo).
+ * - sexo: 'hembra', 'macho' o 'todos' (por defecto): qué animales se ofrecen.
+ * - estado: 'activa', 'baja' o 'todos' (por defecto). La madre y el padre
+ *   pueden estar de baja (una oveja muerta sigue siendo la madre); para dar
+ *   de baja solo se ofrecen los activos.
  * - valor: animal elegido { id, codigo_oficial, nombre_o_numero } o null.
  * - alCambiar(animal | null): al elegir o quitar.
  * - excluir: id del animal que se está editando (no puede ser su propia madre).
@@ -24,12 +43,12 @@ const TRAMO = 50
  * - ref: va al botón principal del campo, para poder llevarle el foco.
  *
  * Busca en el censo ya cargado en el navegador (useCenso), con las mismas
- * reglas que Rebaño. Los animales de baja también valen: una oveja muerta
- * sigue siendo la madre.
+ * reglas que Rebaño. Los de baja que se ofrecen van marcados.
  */
 function BuscadorAnimal({
   etiqueta,
-  sexo,
+  sexo = 'todos',
+  estado: estadoAnimal = 'todos',
   valor,
   alCambiar,
   excluir = null,
@@ -51,8 +70,14 @@ function BuscadorAnimal({
   const nombre = etiqueta.toLowerCase()
 
   const resultados = useMemo(
-    () => filtrarAnimales(animales, { buscar, sexo, estado: 'todos', excluir }),
-    [animales, buscar, sexo, excluir],
+    () =>
+      filtrarAnimales(animales, {
+        buscar,
+        sexo,
+        estado: estadoAnimal,
+        excluir,
+      }),
+    [animales, buscar, sexo, estadoAnimal, excluir],
   )
   const visibles = resultados.slice(0, cantidad)
 
@@ -191,7 +216,7 @@ function BuscadorAnimal({
             <p role="status" className="buscador-animal__aviso">
               {buscar.trim()
                 ? 'Ningún animal coincide con la búsqueda.'
-                : `No hay ${sexo === 'hembra' ? 'hembras' : 'machos'} en el censo.`}
+                : `No hay ${NOMBRES[sexo][estadoAnimal]} en el censo.`}
             </p>
           )}
 

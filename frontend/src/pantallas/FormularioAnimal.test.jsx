@@ -276,6 +276,9 @@ describe('Formulario de alta', () => {
       precision_nacimiento: 'exacta',
       fecha_nacimiento: '2021-03-14',
       origen: 'nacida',
+      // Sin origen comprada, los datos de compra van vacíos
+      fecha_compra: null,
+      procedencia: null,
       madre_id: null,
       padre_id: null,
       lote_id: null,
@@ -752,5 +755,355 @@ describe('Campo Lote', () => {
     )
     expect(campoLote()).toHaveAttribute('aria-invalid', 'true')
     expect(campoLote()).toHaveFocus()
+  })
+})
+
+describe('Datos de compra', () => {
+  beforeEach(() => {
+    vi.resetAllMocks()
+  })
+
+  const elegirComprada = () =>
+    userEvent.click(screen.getByRole('radio', { name: 'Comprada' }))
+  const fechaCompra = () =>
+    screen.getByLabelText('Fecha de compra (obligatorio)')
+
+  it('los campos de compra solo aparecen con origen Comprada', async () => {
+    pintar()
+    expect(screen.queryByText(/Fecha de compra/)).not.toBeInTheDocument()
+
+    await elegirComprada()
+
+    expect(fechaCompra()).toHaveAttribute('type', 'date')
+    expect(screen.getByLabelText('Procedencia (opcional)')).toBeInTheDocument()
+  })
+
+  it('comprada sin fecha de compra: error con el foco y sin llamar a la API', async () => {
+    pintar()
+    await rellenarObligatorios()
+    await elegirComprada()
+
+    await guardar()
+
+    expect(fechaCompra()).toHaveAccessibleDescription(
+      'Indica la fecha de compra.',
+    )
+    expect(fechaCompra()).toHaveFocus()
+    expect(crearAnimal).not.toHaveBeenCalled()
+  })
+
+  it('envía la fecha de compra y la procedencia sin espacios sobrantes', async () => {
+    crearAnimal.mockResolvedValue(animalGuardado())
+    pintar()
+    await rellenarObligatorios()
+    await elegirComprada()
+
+    fireEvent.change(fechaCompra(), { target: { value: '2022-05-10' } })
+    await userEvent.type(
+      screen.getByLabelText('Procedencia (opcional)'),
+      ' Procedencia de prueba ',
+    )
+    await guardar()
+
+    expect(enviado()).toMatchObject({
+      origen: 'comprada',
+      fecha_compra: '2022-05-10',
+      procedencia: 'Procedencia de prueba',
+    })
+  })
+
+  it('al volver a nacida, los campos desaparecen y se envían vacíos', async () => {
+    crearAnimal.mockResolvedValue(animalGuardado())
+    pintar()
+    await rellenarObligatorios()
+    await elegirComprada()
+    fireEvent.change(fechaCompra(), { target: { value: '2022-05-10' } })
+    await userEvent.type(
+      screen.getByLabelText('Procedencia (opcional)'),
+      'Procedencia de prueba',
+    )
+
+    await userEvent.click(
+      screen.getByRole('radio', { name: 'Nacida en la explotación' }),
+    )
+    expect(screen.queryByText(/Fecha de compra/)).not.toBeInTheDocument()
+    await guardar()
+
+    expect(enviado()).toMatchObject({
+      origen: 'nacida',
+      fecha_compra: null,
+      procedencia: null,
+    })
+  })
+
+  it('la edición de un comprado muestra su fecha de compra y su procedencia', async () => {
+    obtenerAnimal.mockResolvedValue(
+      animalGuardado({
+        origen: 'comprada',
+        fecha_compra: '2022-05-10',
+        procedencia: 'Procedencia de prueba',
+      }),
+    )
+    pintar('/rebano/id-15/editar')
+
+    expect(
+      await screen.findByLabelText('Fecha de compra (obligatorio)'),
+    ).toHaveValue('2022-05-10')
+    expect(screen.getByLabelText('Procedencia (opcional)')).toHaveValue(
+      'Procedencia de prueba',
+    )
+  })
+})
+
+describe('Alta histórica', () => {
+  beforeEach(() => {
+    vi.resetAllMocks()
+  })
+
+  const elegirHistorica = () =>
+    userEvent.click(
+      screen.getByRole('radio', { name: 'No, ya no está (alta histórica)' }),
+    )
+  const grupo = (nombre) => screen.getByRole('group', { name: nombre })
+  const enGrupo = (nombreGrupo, nombreOpcion) =>
+    within(grupo(nombreGrupo)).getByRole('radio', { name: nombreOpcion })
+
+  // Lo mínimo del animal: código, sexo y nacimiento desconocido
+  async function rellenarAnimalMinimo() {
+    await userEvent.type(campoCrotal(), '000000000001')
+    await userEvent.click(screen.getByRole('radio', { name: 'Hembra' }))
+    await userEvent.click(enGrupo('Fecha de nacimiento', 'Desconocida'))
+  }
+
+  // Baja por muerte de causa desconocida, con la fecha "Solo el año" 2019
+  async function rellenarBaja() {
+    await userEvent.click(enGrupo('Motivo (obligatorio)', 'Muerte'))
+    await userEvent.click(enGrupo('Causa (obligatorio)', 'Desconocida'))
+    await userEvent.click(enGrupo('Fecha de baja (obligatorio)', 'Solo el año'))
+    await userEvent.type(screen.getByLabelText('Año de la baja'), '2019')
+  }
+
+  it('el alta empieza con "¿Sigue en el rebaño?" en "Sí", sin sección Baja', () => {
+    pintar()
+
+    expect(enGrupo('¿Sigue en el rebaño?', 'Sí')).toBeChecked()
+    expect(
+      screen.queryByRole('heading', { name: 'Baja' }),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: 'No se sabe' })).toBeNull()
+  })
+
+  it('al elegirla cambia el título, aparece la Baja, se oculta el Lote y se ofrece "No se sabe"', async () => {
+    pintar()
+
+    await elegirHistorica()
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Alta histórica' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Baja' })).toBeInTheDocument()
+    expect(screen.queryByLabelText('Lote')).not.toBeInTheDocument()
+    // Ya no son obligatorios: sin "(obligatorio)" y con "No se sabe"
+    expect(
+      enGrupo('Identificador electrónico', 'No se sabe'),
+    ).toBeInTheDocument()
+    expect(enGrupo('Origen', 'No se sabe')).toBeInTheDocument()
+    // La fecha de baja admite mes o año
+    expect(
+      enGrupo('Fecha de baja (obligatorio)', 'Mes y año'),
+    ).toBeInTheDocument()
+  })
+
+  it('alta histórica correcta: un POST con los dos UUID y sin lote', async () => {
+    const guardado = animalGuardado({ id: 'id-nuevo', estado: 'baja' })
+    crearAnimal.mockResolvedValue(guardado)
+    const censo = pintar()
+    await elegirHistorica()
+    await rellenarAnimalMinimo()
+    await rellenarBaja()
+
+    await guardar()
+
+    expect(crearAnimal).toHaveBeenCalledTimes(1)
+    const cuerpo = enviado()
+    expect(cuerpo).toMatchObject({
+      id: expect.stringMatching(UUID_V4),
+      codigo_oficial: 'ES000000000001',
+      tipo_electronico: null,
+      sexo: 'hembra',
+      precision_nacimiento: 'desconocida',
+      fecha_nacimiento: null,
+      origen: 'nacida',
+      baja: {
+        id: expect.stringMatching(UUID_V4),
+        motivo: 'muerte',
+        fecha: '2019-01-01',
+        precision_fecha: 'anio',
+        causa: 'desconocida',
+        detalle: null,
+      },
+    })
+    expect(cuerpo.baja.id).not.toBe(cuerpo.id)
+    expect(cuerpo).not.toHaveProperty('lote_id')
+    expect(censo.guardarEnCenso).toHaveBeenCalledWith(guardado)
+    expect(direccion()).toBe('/rebano/id-nuevo')
+  })
+
+  it('"No se sabe" en identificador y origen se envía vacío', async () => {
+    crearAnimal.mockResolvedValue(animalGuardado())
+    pintar()
+    await elegirHistorica()
+    await rellenarAnimalMinimo()
+    await userEvent.click(enGrupo('Identificador electrónico', 'No se sabe'))
+    await userEvent.click(enGrupo('Origen', 'No se sabe'))
+    await rellenarBaja()
+
+    await guardar()
+
+    expect(enviado()).toMatchObject({ tipo_electronico: null, origen: null })
+  })
+
+  it('sin motivo: error en el Motivo con el foco y sin llamar a la API', async () => {
+    pintar()
+    await elegirHistorica()
+    await rellenarAnimalMinimo()
+
+    await guardar()
+
+    expect(grupo('Motivo (obligatorio)')).toHaveAccessibleDescription(
+      'Elige el motivo de la baja.',
+    )
+    expect(enGrupo('Motivo (obligatorio)', 'Venta')).toHaveFocus()
+    expect(crearAnimal).not.toHaveBeenCalled()
+  })
+
+  it('comprada sin fecha de compra no da error: no es obligatoria', async () => {
+    crearAnimal.mockResolvedValue(animalGuardado())
+    pintar()
+    await elegirHistorica()
+    await rellenarAnimalMinimo()
+    await userEvent.click(screen.getByRole('radio', { name: 'Comprada' }))
+    await rellenarBaja()
+
+    expect(screen.getByLabelText('Fecha de compra')).toBeInTheDocument()
+    await guardar()
+
+    expect(enviado()).toMatchObject({ origen: 'comprada', fecha_compra: null })
+  })
+
+  it('al volver a "Sí", desaparece la Baja, vuelve el Lote y se crea activo', async () => {
+    crearAnimal.mockResolvedValue(animalGuardado())
+    pintar()
+    await elegirHistorica()
+    await userEvent.click(enGrupo('Identificador electrónico', 'No se sabe'))
+    await rellenarBaja()
+
+    await userEvent.click(enGrupo('¿Sigue en el rebaño?', 'Sí'))
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Alta de animal' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('heading', { name: 'Baja' }),
+    ).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Lote')).toBeInTheDocument()
+    // "No se sabe" ya no se ofrece: el identificador queda sin elegir
+    expect(screen.queryByRole('radio', { name: 'No se sabe' })).toBeNull()
+    within(grupo('Identificador electrónico (obligatorio)'))
+      .getAllByRole('radio')
+      .forEach((opcion) => expect(opcion).not.toBeChecked())
+    // …y cuenta como sin elegir: hay que elegirlo antes de guardar
+    await guardar()
+    expect(
+      grupo('Identificador electrónico (obligatorio)'),
+    ).toHaveAccessibleDescription('Elige el identificador electrónico.')
+    expect(crearAnimal).not.toHaveBeenCalled()
+
+    await rellenarObligatorios()
+    await guardar()
+
+    expect(enviado()).not.toHaveProperty('baja')
+    expect(enviado()).toMatchObject({ tipo_electronico: 'bolo', lote_id: null })
+  })
+
+  it('un error de la API en la fecha de baja va a su campo con el foco', async () => {
+    crearAnimal.mockRejectedValue(
+      new ErrorApi({
+        tipo: 'http',
+        estado: 422,
+        datos: {
+          message: 'La fecha de baja no puede ser anterior al nacimiento.',
+          errors: {
+            'baja.fecha': [
+              'La fecha de baja no puede ser anterior al nacimiento.',
+            ],
+          },
+        },
+      }),
+    )
+    pintar()
+    await elegirHistorica()
+    await rellenarAnimalMinimo()
+    await rellenarBaja()
+
+    await guardar()
+
+    const anio = screen.getByLabelText('Año de la baja')
+    expect(anio).toHaveAccessibleDescription(
+      expect.stringContaining(
+        'La fecha de baja no puede ser anterior al nacimiento.',
+      ),
+    )
+    expect(anio).toHaveFocus()
+    expect(
+      screen.queryByRole('heading', { name: 'No se ha guardado' }),
+    ).toBeNull()
+  })
+})
+
+describe('Edición de un animal de baja', () => {
+  beforeEach(() => {
+    vi.resetAllMocks()
+  })
+
+  it('muestra "No se sabe" en los datos que no se saben y los guarda vacíos', async () => {
+    obtenerAnimal.mockResolvedValue(
+      animalGuardado({ estado: 'baja', tipo_electronico: null, origen: null }),
+    )
+    actualizarAnimal.mockResolvedValue(animalGuardado({ estado: 'baja' }))
+    pintar('/rebano/id-15/editar')
+
+    const identificador = await screen.findByRole('group', {
+      name: 'Identificador electrónico',
+    })
+    expect(
+      within(identificador).getByRole('radio', { name: 'No se sabe' }),
+    ).toBeChecked()
+    expect(
+      within(screen.getByRole('group', { name: 'Origen' })).getByRole('radio', {
+        name: 'No se sabe',
+      }),
+    ).toBeChecked()
+    // La edición no pregunta si sigue en el rebaño
+    expect(
+      screen.queryByRole('group', { name: '¿Sigue en el rebaño?' }),
+    ).not.toBeInTheDocument()
+
+    await guardar()
+
+    expect(actualizarAnimal.mock.lastCall[1]).toMatchObject({
+      tipo_electronico: null,
+      origen: null,
+    })
+  })
+
+  it('un animal activo no ofrece "No se sabe"', async () => {
+    obtenerAnimal.mockResolvedValue(animalGuardado())
+    pintar('/rebano/id-15/editar')
+
+    await screen.findByRole('group', {
+      name: 'Identificador electrónico (obligatorio)',
+    })
+    expect(screen.queryByRole('radio', { name: 'No se sabe' })).toBeNull()
   })
 })

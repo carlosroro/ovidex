@@ -1,0 +1,6 @@
+/* Mismo espacio entre campos que en el resto de formularios */
+.campos-baja {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-6);
+}

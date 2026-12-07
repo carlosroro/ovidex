@@ -4,7 +4,7 @@
 Consultar el censo desde el móvil: lista completa del rebaño con buscador por los últimos dígitos del crotal y por nombre, filtros por sexo, estado y lote, y pestañas para pasar de los animales a los lotes.
 ## Requirements
 ### Requirement: Lista del rebaño
-La pantalla Rebaño (`/rebano`) SHALL mostrar, en la pestaña Animales, la lista de animales del censo con el título "Rebaño", el número total de animales que cumplen la búsqueda y los filtros, y un botón "Alta" que lleva al formulario de alta. Cada animal MUST mostrarse como un enlace a su ficha con su nombre o número (o "Sin nombre"), su código oficial agrupado (`ES 0000 0000 0001`) con los últimos 4 dígitos resaltados, y etiquetas de sexo, de reproductor (si lo es), de edad (si se conoce), de baja (si lo está) y con el nombre de su lote (si tiene). Los animales activos a los que les falta alguna foto de identificación MUST llevar además una etiqueta de aviso: "Sin fotos" si les faltan las dos, "Falta cara" o "Falta costado" si les falta una. Los animales de baja MUST NOT llevar esta etiqueta.
+La pantalla Rebaño (`/rebano`) SHALL mostrar, en la pestaña Animales, la lista de animales del censo con el título "Rebaño", el número total de animales que cumplen la búsqueda y los filtros, y un botón "Alta" que lleva al formulario de alta. Cada animal MUST mostrarse como un enlace a su ficha con su nombre o número (o "Sin nombre"), su código oficial agrupado (`ES 0000 0000 0001`) con los últimos 4 dígitos resaltados, y etiquetas de sexo, de reproductor (si lo es), de edad (si se conoce), de baja con su motivo ("Baja: venta", "Baja: muerte" o "Baja: sacrificio", si lo está) y con el nombre de su lote (si tiene). Los animales activos a los que les falta alguna foto de identificación MUST llevar además una etiqueta de aviso: "Sin fotos" si les faltan las dos, "Falta cara" o "Falta costado" si les falta una. Los animales de baja MUST NOT llevar esta etiqueta.
 
 #### Scenario: Ver la lista
 - **WHEN** el usuario entra en Rebaño y hay animales activos
@@ -17,6 +17,10 @@ La pantalla Rebaño (`/rebano`) SHALL mostrar, en la pestaña Animales, la lista
 #### Scenario: Animal sin lote
 - **WHEN** un animal no está en ningún lote
 - **THEN** su tarjeta no muestra ninguna etiqueta de lote
+
+#### Scenario: Etiqueta de baja con el motivo
+- **WHEN** se muestran las bajas y un animal está de baja por venta
+- **THEN** su tarjeta muestra la etiqueta "Baja: venta"
 
 #### Scenario: Abrir una ficha
 - **WHEN** el usuario pulsa un animal de la lista

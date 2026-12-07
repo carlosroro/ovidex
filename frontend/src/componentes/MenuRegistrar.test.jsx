@@ -9,13 +9,26 @@ function Direccion() {
   return <p data-testid="direccion">{pathname}</p>
 }
 
+// Muestra el volverA que llega a la pantalla de baja
+function PantallaBaja() {
+  const { state } = useLocation()
+  return (
+    <>
+      <h1>Dar de baja</h1>
+      <p data-testid="volver-a">{state?.volverA}</p>
+    </>
+  )
+}
+
 // Barra de navegación real (con su botón "Registrar" y su menú)
-function pintar() {
+function pintar(entrada = '/') {
   render(
-    <MemoryRouter initialEntries={['/']}>
+    <MemoryRouter initialEntries={[entrada]}>
       <Routes>
         <Route path="/" element={<h1>Inicio</h1>} />
+        <Route path="/rebano" element={<h1>Rebaño</h1>} />
         <Route path="/rebano/nuevo" element={<h1>Alta de animal</h1>} />
+        <Route path="/rebano/baja" element={<PantallaBaja />} />
       </Routes>
       <BarraNavegacion />
       <Direccion />
@@ -24,6 +37,7 @@ function pintar() {
 }
 
 const direccion = () => screen.getByTestId('direccion').textContent
+const volverA = () => screen.getByTestId('volver-a').textContent
 const botonRegistrar = () => screen.getByRole('button', { name: 'Registrar' })
 const menu = () => screen.queryByRole('dialog', { name: 'Registrar' })
 
@@ -60,7 +74,6 @@ describe('Menú Registrar', () => {
       'Conteo',
       'Parto',
       'Tratamiento',
-      'Baja',
       'Foto',
       'Compra de alimento',
     ]) {
@@ -85,6 +98,37 @@ describe('Menú Registrar', () => {
     ).toBeInTheDocument()
     // Se ha ido a otra pantalla: el foco no vuelve al botón "Registrar"
     expect(botonRegistrar()).not.toHaveFocus()
+  })
+
+  it('"Baja" es un enlace a la pantalla de baja, sin "Próximamente"', async () => {
+    pintar()
+
+    const baja = within(await abrirMenu()).getByRole('link', { name: 'Baja' })
+
+    expect(baja).toHaveAttribute('href', '/rebano/baja')
+    expect(baja).not.toHaveTextContent('Próximamente')
+  })
+
+  it('pulsar "Baja" cierra el menú y la pantalla de baja sabe adónde volver', async () => {
+    pintar('/rebano?estado=activa')
+
+    await userEvent.click(
+      within(await abrirMenu()).getByRole('link', { name: 'Baja' }),
+    )
+
+    expect(menu()).not.toBeInTheDocument()
+    expect(direccion()).toBe('/rebano/baja')
+    expect(volverA()).toBe('/rebano?estado=activa')
+  })
+
+  it('pulsar "Baja" desde la pantalla de baja conserva adónde volver', async () => {
+    pintar({ pathname: '/rebano/baja', state: { volverA: '/rebano' } })
+
+    await userEvent.click(
+      within(await abrirMenu()).getByRole('link', { name: 'Baja' }),
+    )
+
+    expect(volverA()).toBe('/rebano')
   })
 
   it('pulsar "Parto" no hace nada', async () => {
