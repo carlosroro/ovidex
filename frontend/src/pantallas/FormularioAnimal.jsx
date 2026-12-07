@@ -11,11 +11,13 @@ import AreaTexto from '../componentes/AreaTexto.jsx'
 import Aviso from '../componentes/Aviso.jsx'
 import Boton from '../componentes/Boton.jsx'
 import CabeceraPantalla from '../componentes/CabeceraPantalla.jsx'
+import CampoSeleccion from '../componentes/CampoSeleccion.jsx'
 import CampoTexto from '../componentes/CampoTexto.jsx'
 import Casilla from '../componentes/Casilla.jsx'
 import GrupoOpciones from '../componentes/GrupoOpciones.jsx'
 import BuscadorAnimal from '../censo/BuscadorAnimal.jsx'
 import { useCenso } from '../censo/contexto.js'
+import { useLotes } from '../lotes/contexto.js'
 import { agruparDigitos, extraerDigitos } from '../utilidades/crotal.js'
 import { nuevoUuid } from '../utilidades/uuid.js'
 import './FormularioAnimal.css'
@@ -74,6 +76,7 @@ const ORDEN_CAMPOS = [
   'origen',
   'madre_id',
   'padre_id',
+  'lote_id',
   'notas',
 ]
 
@@ -92,6 +95,7 @@ const VACIO = {
   origen: 'nacida',
   madre: null, // { id, codigo_oficial, nombre_o_numero }
   padre: null,
+  lote_id: '', // '' = sin lote (el <select> no admite null)
   notas: '',
 }
 
@@ -116,6 +120,7 @@ function datosDesdeAnimal(animal) {
     origen: animal.origen,
     madre: animal.madre ?? null,
     padre: animal.padre ?? null,
+    lote_id: animal.lote_id ?? '',
     notas: animal.notas ?? '',
   }
 }
@@ -157,6 +162,7 @@ function datosParaEnviar(datos) {
     origen: datos.origen,
     madre_id: datos.madre?.id ?? null,
     padre_id: datos.padre?.id ?? null,
+    lote_id: datos.lote_id || null,
     notas: textoOpcional(datos.notas),
   }
 }
@@ -201,6 +207,34 @@ function erroresDeApi(error) {
 }
 
 /*
+ * Opciones del campo Lote: "Sin lote" y los lotes activos (ya vienen
+ * ordenados por nombre). Los archivados no se ofrecen, salvo el lote en el
+ * que ya está el animal: así el campo muestra su valor real y se puede
+ * editar otro dato sin cambiar el lote.
+ * - loteActual: { id, nombre, estado } del lote guardado del animal, o null.
+ */
+function opcionesLote(lotes, loteActual) {
+  const opciones = [
+    { valor: '', texto: 'Sin lote' },
+    ...lotes
+      .filter((lote) => lote.estado === 'activo')
+      .map((lote) => ({ valor: lote.id, texto: lote.nombre })),
+  ]
+
+  if (loteActual && !opciones.some((o) => o.valor === loteActual.id)) {
+    opciones.push({
+      valor: loteActual.id,
+      texto:
+        loteActual.estado === 'archivado'
+          ? `${loteActual.nombre} (archivado)`
+          : loteActual.nombre,
+    })
+  }
+
+  return opciones
+}
+
+/*
  * Formulario de alta (/rebano/nuevo) y de edición (/rebano/:id/editar).
  * El contenido lleva key: al pasar de un animal a otro empieza de cero.
  */
@@ -214,6 +248,7 @@ function ContenidoFormulario({ id }) {
   const navigate = useNavigate()
   const { state } = useLocation()
   const { guardarEnCenso } = useCenso()
+  const { lotes, estado: estadoLotes, recargar: recargarLotes } = useLotes()
 
   // La búsqueda de Rebaño viaja con la navegación (ver la ficha)
   const busquedaRebano = state?.busquedaRebano ?? ''
@@ -235,6 +270,8 @@ function ContenidoFormulario({ id }) {
   const [errores, setErrores] = useState({})
   const [errorGeneral, setErrorGeneral] = useState(null)
   const [guardando, setGuardando] = useState(false)
+  // Animal tal como está guardado (solo en edición): su estado y su lote
+  const [original, setOriginal] = useState(null)
 
   // Elementos a los que se puede llevar el foco, por campo
   const campos = useRef({})
@@ -253,6 +290,7 @@ function ContenidoFormulario({ id }) {
       .then((animal) => {
         if (cancelada) return
         setDatos(datosDesdeAnimal(animal))
+        setOriginal(animal)
         setCarga('listo')
       })
       .catch((error) => {
@@ -265,6 +303,11 @@ function ContenidoFormulario({ id }) {
       cancelada = true
     }
   }, [edicion, id, intento])
+
+  // Lista de lotes para el campo Lote (en segundo plano si ya estaba)
+  useEffect(() => {
+    recargarLotes()
+  }, [recargarLotes])
 
   // Después de pintar los errores, el foco va al primer campo con error
   // (así el lector de pantalla lee también el mensaje, ya presente)
@@ -397,6 +440,21 @@ function ContenidoFormulario({ id }) {
 
   const precision = datos.precision_nacimiento
   const errorFecha = errores.fecha_nacimiento
+
+  // Lote guardado del animal: el de la lista de lotes (más reciente) o, si
+  // aún no ha llegado, el que trae el propio animal
+  const loteActual = original?.lote_id
+    ? (lotes.find((lote) => lote.id === original.lote_id) ??
+      original.lote ??
+      null)
+    : null
+  // Un animal de baja no puede cambiar de lote (lo impide también la API)
+  const esBaja = original?.estado === 'baja'
+  const ayudaLote = esBaja
+    ? 'Un animal de baja no se puede cambiar de lote.'
+    : estadoLotes !== 'listo' && lotes.length === 0
+      ? 'Cargando los lotes…'
+      : undefined
 
   return (
     <>
@@ -585,6 +643,17 @@ function ContenidoFormulario({ id }) {
           alCambiar={(padre) => cambiar({ padre }, 'padre_id')}
           excluir={edicion ? id : null}
           error={errores.padre_id}
+        />
+
+        <CampoSeleccion
+          ref={refCampo('lote_id')}
+          etiqueta="Lote"
+          opciones={opcionesLote(lotes, loteActual)}
+          value={datos.lote_id}
+          onChange={(e) => cambiar({ lote_id: e.target.value }, 'lote_id')}
+          disabled={esBaja}
+          ayuda={ayudaLote}
+          error={errores.lote_id}
         />
 
         <AreaTexto

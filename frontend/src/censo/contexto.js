@@ -12,8 +12,9 @@ import { createContext, useContext } from 'react'
  *   'listo' | 'error' (la primera carga falló).
  * - recargar(): pide la lista al servidor. La primera vez pasa por
  *   'cargando'; después se actualiza en segundo plano, sin vaciar la lista.
- * - guardarEnCenso(animal): añade o sustituye un animal en la lista (tras
- *   crearlo o editarlo), sin volver a descargarla.
+ * - guardarEnCenso(animal | animales): añade o sustituye uno o varios
+ *   animales en la lista (tras crearlo, editarlo o moverlos de lote), sin
+ *   volver a descargarla.
  */
 export const CensoContext = createContext(null)
 

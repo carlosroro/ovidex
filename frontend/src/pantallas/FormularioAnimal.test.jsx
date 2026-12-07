@@ -9,6 +9,7 @@ import {
 } from '../api/animales.js'
 import { ErrorApi } from '../api/cliente.js'
 import { CensoContext } from '../censo/contexto.js'
+import { LotesContext } from '../lotes/contexto.js'
 import FormularioAnimal from './FormularioAnimal.jsx'
 
 vi.mock('../api/animales.js', () => ({
@@ -70,28 +71,44 @@ function Direccion() {
   return <p data-testid="direccion">{pathname}</p>
 }
 
-function pintar(ruta = '/rebano/nuevo') {
+// Lotes de prueba, ya ordenados por nombre como los da LotesProvider
+const LOTES = [
+  { id: 'lote-a', nombre: 'Lote de prueba A', estado: 'activo' },
+  { id: 'lote-z', nombre: 'Lote de prueba archivado', estado: 'archivado' },
+  { id: 'lote-b', nombre: 'Lote de prueba B', estado: 'activo' },
+]
+
+function pintar(ruta = '/rebano/nuevo', { lotes = LOTES } = {}) {
   const censo = {
     animales: CENSO,
     estado: 'listo',
     recargar: vi.fn(),
     guardarEnCenso: vi.fn(),
   }
+  const contextoLotes = {
+    lotes,
+    estado: 'listo',
+    recargar: vi.fn(),
+    guardarEnLotes: vi.fn(),
+  }
 
   render(
     <CensoContext value={censo}>
-      <MemoryRouter initialEntries={[ruta]}>
-        <Routes>
-          <Route path="/rebano" element={<h1>Lista</h1>} />
-          <Route path="/rebano/nuevo" element={<FormularioAnimal />} />
-          <Route path="/rebano/:id" element={<h1>Ficha</h1>} />
-          <Route path="/rebano/:id/editar" element={<FormularioAnimal />} />
-        </Routes>
-        <Direccion />
-      </MemoryRouter>
+      <LotesContext value={contextoLotes}>
+        <MemoryRouter initialEntries={[ruta]}>
+          <Routes>
+            <Route path="/rebano" element={<h1>Lista</h1>} />
+            <Route path="/rebano/nuevo" element={<FormularioAnimal />} />
+            <Route path="/rebano/:id" element={<h1>Ficha</h1>} />
+            <Route path="/rebano/:id/editar" element={<FormularioAnimal />} />
+          </Routes>
+          <Direccion />
+        </MemoryRouter>
+      </LotesContext>
     </CensoContext>,
   )
 
+  censo.lotes = contextoLotes
   return censo
 }
 
@@ -261,6 +278,7 @@ describe('Formulario de alta', () => {
       origen: 'nacida',
       madre_id: null,
       padre_id: null,
+      lote_id: null,
       notas: null,
     })
     expect(censo.guardarEnCenso).toHaveBeenCalledWith(guardado)
@@ -580,5 +598,159 @@ describe('Formulario de edición', () => {
     )
 
     expect(await screen.findByLabelText('Raza')).toHaveValue('Raza de prueba A')
+  })
+})
+
+describe('Campo Lote', () => {
+  beforeEach(() => {
+    obtenerAnimal.mockReset()
+    crearAnimal.mockReset()
+    actualizarAnimal.mockReset()
+  })
+
+  const campoLote = () => screen.getByLabelText('Lote')
+  const opciones = () =>
+    within(campoLote())
+      .getAllByRole('option')
+      .map((opcion) => opcion.textContent)
+
+  // Baja en un lote archivado, como la devuelve GET /api/animales/{id}
+  const bajaEnArchivado = () =>
+    animalGuardado({
+      estado: 'baja',
+      lote_id: 'lote-z',
+      lote: {
+        id: 'lote-z',
+        nombre: 'Lote de prueba archivado',
+        estado: 'archivado',
+      },
+    })
+
+  it('al entrar pide la lista de lotes', () => {
+    const censo = pintar()
+
+    expect(censo.lotes.recargar).toHaveBeenCalledTimes(1)
+  })
+
+  it('en el alta: "Sin lote" por defecto y solo los lotes activos', () => {
+    pintar()
+
+    expect(campoLote().tagName).toBe('SELECT')
+    expect(campoLote()).toHaveValue('')
+    expect(opciones()).toEqual([
+      'Sin lote',
+      'Lote de prueba A',
+      'Lote de prueba B',
+    ])
+    expect(campoLote()).toBeEnabled()
+  })
+
+  it('alta en un lote: envía su id', async () => {
+    crearAnimal.mockResolvedValue(animalGuardado({ lote_id: 'lote-a' }))
+    pintar()
+    await rellenarObligatorios()
+
+    await userEvent.selectOptions(campoLote(), 'Lote de prueba A')
+    await guardar()
+
+    expect(enviado().lote_id).toBe('lote-a')
+  })
+
+  it('en la edición muestra el lote actual y "Sin lote" lo saca del lote', async () => {
+    obtenerAnimal.mockResolvedValue(animalGuardado({ lote_id: 'lote-a' }))
+    actualizarAnimal.mockResolvedValue(animalGuardado({ lote_id: null }))
+    pintar('/rebano/id-15/editar')
+
+    expect(await screen.findByLabelText('Lote')).toHaveValue('lote-a')
+    await userEvent.selectOptions(campoLote(), 'Sin lote')
+    await guardar()
+
+    expect(actualizarAnimal.mock.lastCall[1].lote_id).toBeNull()
+  })
+
+  it('una baja en un lote archivado: lo muestra marcado, sin ofrecer los demás archivados', async () => {
+    obtenerAnimal.mockResolvedValue(bajaEnArchivado())
+    pintar('/rebano/id-15/editar', {
+      lotes: [
+        ...LOTES,
+        {
+          id: 'lote-y',
+          nombre: 'Otro archivado de prueba',
+          estado: 'archivado',
+        },
+      ],
+    })
+
+    expect(await screen.findByLabelText('Lote')).toHaveValue('lote-z')
+    expect(opciones()).toEqual([
+      'Sin lote',
+      'Lote de prueba A',
+      'Lote de prueba B',
+      'Lote de prueba archivado (archivado)',
+    ])
+  })
+
+  it('en una baja el campo no se puede cambiar y explica por qué', async () => {
+    obtenerAnimal.mockResolvedValue(bajaEnArchivado())
+    pintar('/rebano/id-15/editar')
+
+    expect(await screen.findByLabelText('Lote')).toBeDisabled()
+    expect(campoLote()).toHaveAccessibleDescription(
+      'Un animal de baja no se puede cambiar de lote.',
+    )
+  })
+
+  it('una baja se puede editar sin tocar su lote archivado', async () => {
+    obtenerAnimal.mockResolvedValue(bajaEnArchivado())
+    actualizarAnimal.mockResolvedValue(bajaEnArchivado())
+    pintar('/rebano/id-15/editar')
+    const raza = await screen.findByLabelText('Raza')
+
+    await userEvent.clear(raza)
+    await userEvent.type(raza, 'Raza de prueba B')
+    await guardar()
+
+    expect(actualizarAnimal.mock.lastCall[1]).toMatchObject({
+      raza: 'Raza de prueba B',
+      lote_id: 'lote-z',
+    })
+  })
+
+  it('si la lista de lotes aún no ha llegado, el lote del animal se ve igual', async () => {
+    obtenerAnimal.mockResolvedValue(bajaEnArchivado())
+    pintar('/rebano/id-15/editar', { lotes: [] })
+
+    expect(await screen.findByLabelText('Lote')).toHaveValue('lote-z')
+    expect(
+      within(campoLote()).getByRole('option', {
+        name: 'Lote de prueba archivado (archivado)',
+      }),
+    ).toBeInTheDocument()
+  })
+
+  it('si otra persona ha archivado el lote elegido, el mensaje va al campo Lote con el foco', async () => {
+    crearAnimal.mockRejectedValue(
+      new ErrorApi({
+        tipo: 'http',
+        estado: 422,
+        datos: {
+          message: 'No se puede asignar un animal a un lote archivado.',
+          errors: {
+            lote_id: ['No se puede asignar un animal a un lote archivado.'],
+          },
+        },
+      }),
+    )
+    pintar()
+    await rellenarObligatorios()
+
+    await userEvent.selectOptions(campoLote(), 'Lote de prueba B')
+    await guardar()
+
+    expect(campoLote()).toHaveAccessibleDescription(
+      'No se puede asignar un animal a un lote archivado.',
+    )
+    expect(campoLote()).toHaveAttribute('aria-invalid', 'true')
+    expect(campoLote()).toHaveFocus()
   })
 })

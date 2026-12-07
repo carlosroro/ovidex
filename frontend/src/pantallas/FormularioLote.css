@@ -1,0 +1,35 @@
+/* Igual que el formulario del animal */
+.formulario-lote {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-6);
+}
+
+.formulario-lote__aviso {
+  padding: var(--espacio-6) 0;
+  text-align: center;
+  color: var(--color-texto-atenuado);
+}
+
+.formulario-lote__casilla {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-1);
+}
+
+.formulario-lote__error {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--color-error-texto);
+}
+
+.formulario-lote__acciones {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-3);
+}
+
+.formulario-lote__acciones .boton:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}

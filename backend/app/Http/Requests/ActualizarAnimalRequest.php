@@ -30,6 +30,11 @@ class ActualizarAnimalRequest extends DatosAnimalRequest
         return $this->animal()->id;
     }
 
+    protected function animalGuardado(): ?Animal
+    {
+        return $this->animal();
+    }
+
     /**
      * @return array<string, mixed>
      */

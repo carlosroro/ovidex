@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 /**
@@ -28,6 +29,8 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
  * - estado, creado_por y modificado_por NO son asignables en bloque: no se
  *   pueden fijar con los datos de una petición. El controlador los asigna
  *   a mano.
+ * - lote_id tampoco es asignable en bloque: solo lo cambia el servicio
+ *   CambiosLote, que a la vez guarda el movimiento en el historial.
  */
 #[Table('animales')]
 #[Fillable([
@@ -116,6 +119,26 @@ class Animal extends Model implements TieneFotos
     public function padre(): BelongsTo
     {
         return $this->belongsTo(Animal::class, 'padre_id');
+    }
+
+    /**
+     * Lote en el que está el animal (null si no está en ninguno).
+     *
+     * @return BelongsTo<Lote, $this>
+     */
+    public function lote(): BelongsTo
+    {
+        return $this->belongsTo(Lote::class, 'lote_id');
+    }
+
+    /**
+     * Historial de sus cambios de lote.
+     *
+     * @return HasMany<MovimientoLote, $this>
+     */
+    public function movimientosLote(): HasMany
+    {
+        return $this->hasMany(MovimientoLote::class, 'animal_id');
     }
 
     /**

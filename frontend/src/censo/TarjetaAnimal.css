@@ -33,3 +33,63 @@
   gap: var(--espacio-1);
   margin-top: var(--espacio-1);
 }
+
+/*
+ * Modo Seleccionar: toda la tarjeta es una casilla. La marca va a la
+ * izquierda y es grande; marcada, la tarjeta se destaca con el color
+ * principal suave (colores del tema: claro y oscuro).
+ */
+.tarjeta-animal--casilla {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-3);
+  min-height: 72px;
+  color: var(--color-texto);
+  cursor: pointer;
+}
+
+/* La casilla real ocupa toda la tarjeta, pero no se ve */
+.tarjeta-animal__entrada {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.tarjeta-animal__marca {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  color: var(--color-sobre-principal);
+  border: 2px solid var(--color-borde-campo);
+  border-radius: var(--radio-pequeno);
+}
+
+.tarjeta-animal--marcada {
+  background: var(--color-principal-suave);
+  border-color: var(--color-principal);
+}
+
+.tarjeta-animal--marcada .tarjeta-animal__marca {
+  background: var(--color-principal);
+  border-color: var(--color-principal);
+}
+
+/* Foco con teclado: la casilla es invisible, así que se marca la tarjeta */
+.tarjeta-animal--casilla:has(.tarjeta-animal__entrada:focus-visible) {
+  outline: 3px solid var(--color-principal);
+  outline-offset: 2px;
+}
+
+/* Los animales de baja no se pueden marcar */
+.tarjeta-animal--desactivada {
+  cursor: not-allowed;
+  opacity: 0.55;
+}

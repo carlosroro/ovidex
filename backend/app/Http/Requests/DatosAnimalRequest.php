@@ -2,11 +2,13 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\EstadoAnimal;
 use App\Enums\Origen;
 use App\Enums\PrecisionFecha;
 use App\Enums\Sexo;
 use App\Enums\TipoElectronico;
 use App\Models\Animal;
+use App\Models\Lote;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\In;
@@ -36,6 +38,15 @@ abstract class DatosAnimalRequest extends FormRequest
     abstract protected function idDelAnimal(): ?string;
 
     /**
+     * Animal que se edita, tal como está guardado (null en el alta). Sirve
+     * para saber si el lote cambia y si el animal está de baja.
+     */
+    protected function animalGuardado(): ?Animal
+    {
+        return null;
+    }
+
+    /**
      * Paso 1: normalizar los datos antes de validarlos.
      */
     protected function prepareForValidation(): void
@@ -49,7 +60,7 @@ abstract class DatosAnimalRequest extends FormRequest
         }
 
         // Los UUID se comparan en minúsculas: "ABC…" y "abc…" son el mismo.
-        foreach (['id', 'madre_id', 'padre_id'] as $campo) {
+        foreach (['id', 'madre_id', 'padre_id', 'lote_id'] as $campo) {
             if (is_string($this->input($campo))) {
                 $cambios[$campo] = strtolower($this->input($campo));
             }
@@ -124,6 +135,10 @@ abstract class DatosAnimalRequest extends FormRequest
             // Que existan se comprueba aquí; que sean hembra/macho, en after().
             'madre_id' => ['nullable', 'uuid', 'exists:animales,id'],
             'padre_id' => ['nullable', 'uuid', 'exists:animales,id'],
+            // Que exista se comprueba aquí; las reglas de los lotes (activo,
+            // animal no de baja), en after() y solo si el lote cambia.
+            // Si no se envía al editar, el animal conserva su lote.
+            'lote_id' => ['nullable', 'uuid', 'exists:lotes,id'],
             'notas' => ['nullable', 'string', 'max:2000'],
         ];
     }
@@ -152,7 +167,38 @@ abstract class DatosAnimalRequest extends FormRequest
             fn (Validator $validator) => $this->comprobarReproductor($validator),
             fn (Validator $validator) => $this->comprobarProgenitor($validator, 'madre_id', Sexo::Hembra),
             fn (Validator $validator) => $this->comprobarProgenitor($validator, 'padre_id', Sexo::Macho),
+            fn (Validator $validator) => $this->comprobarLote($validator),
         ];
+    }
+
+    /**
+     * Reglas de los lotes, solo si el lote cambia: en el alta, si se indica
+     * uno; en la edición, si es distinto del que tiene. Si no cambia, no se
+     * comprueba nada (por ejemplo, editar la raza de una baja que sigue en
+     * un lote ya archivado).
+     */
+    private function comprobarLote(Validator $validator): void
+    {
+        if (! $this->has('lote_id') || $validator->errors()->has('lote_id')) {
+            return;
+        }
+
+        $loteNuevo = $this->input('lote_id');
+        $animal = $this->animalGuardado();
+
+        if ($loteNuevo === $animal?->lote_id) {
+            return;
+        }
+
+        if ($animal !== null && $animal->estado !== EstadoAnimal::Activa) {
+            $validator->errors()->add('lote_id', 'Un animal de baja no se puede cambiar de lote.');
+
+            return;
+        }
+
+        if ($loteNuevo !== null && ! Lote::findOrFail($loteNuevo)->estaActivo()) {
+            $validator->errors()->add('lote_id', 'No se puede asignar un animal a un lote archivado.');
+        }
     }
 
     private function comprobarReproductor(Validator $validator): void
@@ -221,6 +267,7 @@ abstract class DatosAnimalRequest extends FormRequest
             'origen.required' => 'Elige el origen.',
             'madre_id.exists' => 'La madre elegida no existe en el censo.',
             'padre_id.exists' => 'El padre elegido no existe en el censo.',
+            'lote_id.exists' => 'El lote elegido no existe.',
 
             // Mensajes generales
             'required' => 'Falta :attribute.',
@@ -252,6 +299,7 @@ abstract class DatosAnimalRequest extends FormRequest
             'origen' => 'origen',
             'madre_id' => 'la madre',
             'padre_id' => 'el padre',
+            'lote_id' => 'el lote',
             'notas' => 'las notas',
         ];
     }

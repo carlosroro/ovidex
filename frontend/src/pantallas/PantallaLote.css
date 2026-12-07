@@ -1,0 +1,86 @@
+.pantalla-lote__cargando {
+  padding: var(--espacio-6) 0;
+  text-align: center;
+  color: var(--color-texto-atenuado);
+}
+
+.pantalla-lote__etiquetas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-2);
+}
+
+/* Tres recuadros con los recuentos: ovejas, carneros y total */
+.pantalla-lote__recuentos {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--espacio-2);
+  margin: 0;
+}
+
+.pantalla-lote__recuentos > div {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  padding: var(--espacio-3) var(--espacio-2);
+  background: var(--color-superficie);
+  border: 1px solid var(--color-borde-tarjeta);
+  border-radius: var(--radio-tarjeta);
+}
+
+.pantalla-lote__recuentos dt {
+  font-size: 0.9375rem;
+  color: var(--color-texto-secundario);
+}
+
+.pantalla-lote__recuentos dd {
+  margin: 0;
+  font-family: var(--fuente-titulos);
+  font-size: 1.75rem;
+  font-weight: 800;
+}
+
+.pantalla-lote__notas,
+.pantalla-lote__animales {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-2);
+}
+
+.pantalla-lote__notas h2,
+.pantalla-lote__animales h2 {
+  font-size: 1.125rem;
+}
+
+/* Las notas conservan los saltos de línea que se escribieron */
+.pantalla-lote__notas p {
+  white-space: pre-line;
+}
+
+.pantalla-lote__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-2);
+}
+
+.pantalla-lote__acciones > * {
+  flex: 1 1 10rem;
+}
+
+.pantalla-lote__vacio {
+  color: var(--color-texto-atenuado);
+}
+
+.pantalla-lote__lista {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pantalla-lote__pie {
+  font-size: 0.8125rem;
+  color: var(--color-texto-atenuado);
+}
