@@ -8,6 +8,7 @@ use App\Enums\PrecisionFecha;
 use App\Enums\Sexo;
 use App\Enums\TipoElectronico;
 use App\Models\Animal;
+use App\Models\Lote;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -75,6 +76,17 @@ class AnimalFactory extends Factory
     {
         return $this->state(fn () => [
             'estado' => EstadoAnimal::Baja,
+        ]);
+    }
+
+    /**
+     * Animal que ya está en un lote. Solo fija la columna: no crea ningún
+     * movimiento en el historial (para eso está el servicio CambiosLote).
+     */
+    public function enLote(Lote $lote): static
+    {
+        return $this->state(fn () => [
+            'lote_id' => $lote->id,
         ]);
     }
 

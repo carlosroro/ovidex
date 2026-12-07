@@ -3,6 +3,8 @@
 use App\Http\Controllers\AnimalController;
 use App\Http\Controllers\EstadoController;
 use App\Http\Controllers\FotoController;
+use App\Http\Controllers\LoteController;
+use App\Http\Controllers\MovimientoLoteController;
 use App\Http\Controllers\SesionController;
 use App\Http\Middleware\SoloDesdeFrontend;
 use Illuminate\Support\Facades\Route;
@@ -36,6 +38,27 @@ Route::middleware('auth:sanctum')->group(function () {
         ->only(['index', 'show', 'store', 'update'])
         ->parameters(['animales' => 'animal'])
         ->where(['animal' => '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}']);
+
+    // Lotes: GET /lotes, GET /lotes/{lote}, POST /lotes y PUT /lotes/{lote}.
+    // No hay ruta de borrar (un DELETE responde 405): los lotes se archivan.
+    Route::apiResource('lotes', LoteController::class)
+        ->only(['index', 'show', 'store', 'update'])
+        ->whereUuid('lote');
+
+    // Archivar y reactivar son acciones propias, no un campo del PUT: así
+    // la edición no mezcla los datos con la regla de los animales activos.
+    Route::controller(LoteController::class)
+        ->prefix('lotes/{lote}')
+        ->whereUuid('lote')
+        ->group(function () {
+            Route::post('/archivar', 'archivar')->name('lotes.archivar');
+            Route::post('/reactivar', 'reactivar')->name('lotes.reactivar');
+        });
+
+    // Mover uno o varios animales a un lote (o sacarlos de su lote) en una
+    // sola operación. El historial no tiene más rutas: los movimientos no se
+    // crean, editan ni borran sueltos.
+    Route::post('/movimientos-lote', MovimientoLoteController::class)->name('movimientos-lote.store');
 
     // Fotos. La subida cuelga del animal, porque necesita saber de quién es
     // la foto. Ver y borrar son genéricas (/fotos/{foto}): servirán igual

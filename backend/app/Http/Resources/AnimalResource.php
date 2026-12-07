@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Models\Animal;
+use App\Models\Lote;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -13,8 +14,10 @@ use Illuminate\Http\Resources\Json\JsonResource;
  *   { data: [ … ] } para la lista.
  * - Los nombres de los campos son los mismos que acepta la API al crear y
  *   editar, para que el formulario pueda reutilizarlos tal cual.
- * - madre, padre, creado_por, modificado_por y fotos solo aparecen si el
- *   controlador los ha cargado (whenLoaded): en la ficha sí, en la lista no.
+ * - madre, padre, lote, creado_por, modificado_por y fotos solo aparecen si
+ *   el controlador los ha cargado (whenLoaded): en la ficha sí, en la lista
+ *   no. En la lista va solo lote_id; el frontend saca el nombre de su lista
+ *   de lotes.
  * - tiene_foto_cara y tiene_foto_costado aparecen en la lista y en la ficha.
  *
  * @mixin Animal
@@ -41,8 +44,15 @@ class AnimalResource extends JsonResource
             'notas' => $this->notas,
             'madre_id' => $this->madre_id,
             'padre_id' => $this->padre_id,
+            'lote_id' => $this->lote_id,
             'madre' => $this->whenLoaded('madre', fn (?Animal $madre) => self::resumen($madre)),
             'padre' => $this->whenLoaded('padre', fn (?Animal $padre) => self::resumen($padre)),
+            // Lo justo para enlazar al lote desde la ficha (null si no tiene).
+            'lote' => $this->whenLoaded('lote', fn (?Lote $lote) => $lote === null ? null : [
+                'id' => $lote->id,
+                'nombre' => $lote->nombre,
+                'estado' => $lote->estado->value,
+            ]),
             'creado_por' => $this->whenLoaded('creador', fn () => $this->creador?->only('id', 'nombre')),
             'modificado_por' => $this->whenLoaded('modificador', fn () => $this->modificador?->only('id', 'nombre')),
             // Indicadores de fotos (withExists/loadExists). La base de datos

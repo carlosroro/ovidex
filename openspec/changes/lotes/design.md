@@ -47,7 +47,7 @@ Restricciones del documento de diseño:
 
 - Antes de validar, el nombre se normaliza: se quitan los espacios de los extremos y los espacios seguidos se dejan en uno (`"  Lote   A "` → `"Lote A"`).
 - La unicidad se comprueba **sin distinguir mayúsculas** (`"lote a"` y `"Lote A"` son el mismo nombre) y **entre todos los lotes, también los archivados**: si se quiere reutilizar el nombre de un lote archivado, se renombra antes el archivado. Así nunca hay dos lotes que se lean igual en una lista o en el historial.
-- La comprobación se hace en el Form Request con `LOWER(nombre) = LOWER(?)`, porque SQLite (pruebas) distingue mayúsculas y MariaDB no. El índice único de la columna queda como red de seguridad.
+- La comprobación se hace en el Form Request con dos condiciones: `nombre = ?` y `LOWER(nombre) = LOWER(?)`. En MariaDB, la primera usa la colación de la columna (`utf8mb4_unicode_ci`), que no distingue mayúsculas **ni tildes** ("Paridas" = "parídas"), igual que el índice único: así la validación nunca acepta un nombre que después rechace el índice con un error 500. La segunda es para SQLite (pruebas), que sí distingue mayúsculas. El índice único queda como red de seguridad.
 
 ### 3. El lote del animal es una columna de `animales`
 
@@ -178,7 +178,7 @@ En la pestaña Animales, un botón "Seleccionar" activa el modo:
 
 ## Risks / Trade-offs
 
-- [Dos personas archivan un lote y mueven animales a él a la vez] → Ambos caminos bloquean la fila del lote dentro de una transacción (decisión 5) y hay una prueba que lo comprueba.
+- [Dos personas archivan un lote y mueven animales a él a la vez] → Ambos caminos bloquean la fila del lote dentro de una transacción (decisión 5). Las pruebas automáticas usan SQLite, que ignora los bloqueos, así que se comprobó a mano en MariaDB con dos procesos a la vez (y, como contraprueba, quitando el bloqueo: el lote quedaba archivado con un animal activo).
 - [La unicidad del nombre se comporta distinto en SQLite y en MariaDB] → Se comprueba en PHP con `LOWER()` en los dos, y el índice único hace de red de seguridad.
 - [Movimientos de cientos de animales en una petición] → Límite de 500 por operación (de sobra para el tamaño del rebaño) y una sola transacción; las inserciones del historial se hacen en bloque.
 - [El censo y los lotes en memoria pueden quedar desfasados respecto a lo que ha hecho otra persona] → Como en Rebaño, al entrar en cada pantalla se vuelven a pedir en segundo plano; y el servidor siempre comprueba las reglas, así que un dato viejo como mucho provoca un 422 con su mensaje.
