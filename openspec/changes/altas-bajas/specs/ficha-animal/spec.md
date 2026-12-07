@@ -1,0 +1,126 @@
+## MODIFIED Requirements
+
+### Requirement: Ficha tipo DNI
+La ficha de un animal (`/rebano/:id`) SHALL mostrar, en una tarjeta destacada: dos huecos para las fotos de cara y de costado (con la miniatura de la foto actual o, si no la hay, el texto "Sin foto", y con el funcionamiento descrito en la capacidad de fotos de la ficha), el tipo de animal, el nombre o número como encabezado principal (o los últimos 4 dígitos del crotal si no tiene), una etiqueta de estado ("Activa" o "Baja"), el código oficial agrupado (`ES 0000 0000 0001`) en un bloque destacado con el título "Código oficial", y etiquetas de sexo, edad (si se conoce), tipo de identificador electrónico (si se conoce) y reproductor (si lo es). La ficha MUST verse correctamente en modo claro y oscuro.
+
+#### Scenario: Ficha de una oveja
+- **WHEN** el usuario abre la ficha de una hembra activa con nombre, fecha exacta y bolo ruminal
+- **THEN** ve su nombre como título, la etiqueta "Activa", el código oficial agrupado y las etiquetas "Hembra", su edad en años y "Bolo ruminal"
+
+#### Scenario: Animal sin nombre
+- **WHEN** el usuario abre la ficha de un animal sin nombre ni número con código `ES000000000123`
+- **THEN** el título es "…0123"
+
+#### Scenario: Carnero reproductor
+- **WHEN** el usuario abre la ficha de un macho marcado como reproductor
+- **THEN** ve el tipo "Carnero reproductor" y la etiqueta "Reproductor"
+
+#### Scenario: Edad desconocida
+- **WHEN** el animal tiene la fecha de nacimiento desconocida
+- **THEN** no aparece la etiqueta de edad
+
+#### Scenario: Edad aproximada
+- **WHEN** el animal tiene una fecha de nacimiento con precisión de mes o de año de hace unos 5 años
+- **THEN** la etiqueta de edad es "≈ 5 años"
+
+#### Scenario: Identificador electrónico sin saber
+- **WHEN** el usuario abre la ficha de un alta histórica sin identificador electrónico
+- **THEN** no aparece la etiqueta del identificador electrónico
+
+#### Scenario: Huecos de foto sin fotos
+- **WHEN** el usuario abre la ficha de un animal sin fotos de identificación
+- **THEN** ve los huecos "Cara" y "Costado" con el texto "Sin foto"
+
+#### Scenario: Huecos de foto con fotos
+- **WHEN** el usuario abre la ficha de un animal con foto de cara y de costado
+- **THEN** los huecos "Cara" y "Costado" muestran sus miniaturas
+
+### Requirement: Pestaña Datos
+La pestaña Datos SHALL mostrar lote, raza, nacimiento, origen, madre y padre, con un guion cuando no hay dato, y las notas si las hay. Si el origen es comprada, MUST mostrar además la fecha de compra y la procedencia (con un guion si no se conoce); si el origen no se sabe, MUST mostrar "No consta". El nacimiento MUST mostrarse como `dd/mm/aaaa` si la precisión es exacta, como "mm/aaaa (aprox.)" si es de mes, como "aaaa (aprox.)" si es de año y como "Desconocida" si no se conoce. La madre y el padre MUST ser enlaces a sus fichas. El lote MUST ser un enlace a la pantalla del lote, seguido de "(archivado)" si el lote está archivado; si el animal no tiene lote, MUST mostrarse "Sin lote".
+
+#### Scenario: Nacimiento exacto
+- **WHEN** el animal nació el 14/03/2021 y la precisión es exacta
+- **THEN** el nacimiento se muestra como "14/03/2021"
+
+#### Scenario: Nacimiento con precisión de mes
+- **WHEN** el animal tiene la fecha 2021-03-01 con precisión de mes
+- **THEN** el nacimiento se muestra como "03/2021 (aprox.)"
+
+#### Scenario: Nacimiento con precisión de año
+- **WHEN** el animal tiene la fecha 2021-01-01 con precisión de año
+- **THEN** el nacimiento se muestra como "2021 (aprox.)"
+
+#### Scenario: Ir a la madre
+- **WHEN** el usuario pulsa el enlace de la madre
+- **THEN** se abre la ficha de la madre con la pestaña Datos seleccionada
+
+#### Scenario: Sin padre
+- **WHEN** el animal no tiene padre
+- **THEN** en Padre aparece un guion
+
+#### Scenario: Ir al lote
+- **WHEN** el animal está en "Lote de prueba A" y el usuario pulsa el enlace del lote
+- **THEN** se abre la pantalla de ese lote
+
+#### Scenario: Sin lote
+- **WHEN** el animal no está en ningún lote
+- **THEN** en Lote aparece "Sin lote"
+
+#### Scenario: Lote archivado
+- **WHEN** el animal es una baja que sigue en un lote archivado
+- **THEN** en Lote aparece el enlace al lote seguido de "(archivado)"
+
+#### Scenario: Animal comprado
+- **WHEN** el animal se compró el 01/06/2023 con la procedencia "Procedencia de prueba"
+- **THEN** la pestaña Datos muestra "Comprada", la compra "01/06/2023" y la procedencia "Procedencia de prueba"
+
+#### Scenario: Origen sin saber
+- **WHEN** el animal es un alta histórica sin origen
+- **THEN** en Origen aparece "No consta" y no aparecen la compra ni la procedencia
+
+## ADDED Requirements
+
+### Requirement: Datos de la baja en la ficha
+Si el animal está de baja, la ficha SHALL mostrar, debajo de la tarjeta principal, un bloque "De baja" con el motivo ("Venta", "Muerte" o "Sacrificio"), la fecha (como `dd/mm/aaaa`, o con "(aprox.)" si es de mes o de año), la causa (en las muertes), el detalle (si lo hay) y "Registrada por {nombre}", junto con los botones "Corregir" (que abre la pantalla para corregir la baja) y "Anular baja".
+
+#### Scenario: Ficha de una baja por muerte
+- **WHEN** el usuario abre la ficha de un animal muerto el 03/12/2026 por enfermedad
+- **THEN** ve el bloque "De baja" con "Muerte", "03/12/2026", "Enfermedad", quién la registró y los botones "Corregir" y "Anular baja"
+
+#### Scenario: Baja aproximada
+- **WHEN** el usuario abre la ficha de un alta histórica con la fecha de baja de precisión de año 2019
+- **THEN** la fecha de baja aparece como "2019 (aprox.)"
+
+#### Scenario: Corregir
+- **WHEN** el usuario pulsa "Corregir" en el bloque de la baja
+- **THEN** se abre la pantalla "Corregir baja" con los datos de la baja
+
+### Requirement: Anular la baja desde la ficha
+Al pulsar "Anular baja", la ficha SHALL pedir confirmación con el mensaje "¿Anular la baja? El animal volverá a estar activo." y los botones "Anular baja" y "Cancelar". Al confirmar, MUST anularse la baja y la ficha y el censo en memoria MUST actualizarse con el animal devuelto, ya activo. Si el animal ha quedado sin lote porque su lote estaba archivado, MUST mostrarse un aviso que lo explique. Si falla, MUST mostrarse un aviso de error en el diálogo, sin cerrar la sesión.
+
+#### Scenario: Anular
+- **WHEN** el usuario pulsa "Anular baja" y confirma
+- **THEN** desaparece el bloque "De baja", la etiqueta de estado pasa a "Activa" y en Rebaño el animal aparece entre los activos sin recargar
+
+#### Scenario: Cancelar
+- **WHEN** el usuario pulsa "Anular baja" y después "Cancelar"
+- **THEN** el diálogo se cierra y la baja sigue igual
+
+#### Scenario: Lote archivado
+- **WHEN** el usuario anula la baja de un animal cuyo lote está archivado
+- **THEN** el animal queda activo y sin lote, y un aviso explica que ha salido del lote porque estaba archivado
+
+#### Scenario: Error al anular
+- **WHEN** el usuario confirma la anulación y no se puede conectar con el servidor
+- **THEN** ve un aviso de error en el diálogo y la ficha sigue mostrando la baja
+
+### Requirement: Dar de baja desde la ficha
+Si el animal está activo, la pestaña Datos SHALL mostrar al final un botón "Dar de baja", con el color reservado para las acciones peligrosas, que abre la pantalla de baja con ese animal ya fijado. Si el animal está de baja, el botón MUST NOT mostrarse.
+
+#### Scenario: Animal activo
+- **WHEN** el usuario pulsa "Dar de baja" en la ficha de un animal activo
+- **THEN** se abre la pantalla "Dar de baja" con ese animal fijado
+
+#### Scenario: Animal de baja
+- **WHEN** el usuario abre la ficha de un animal de baja
+- **THEN** no aparece el botón "Dar de baja"

@@ -10,6 +10,10 @@ Que dos personas que actúan a la vez nunca dejan un lote **archivado con animal
 
 1. Una persona está moviendo un animal a un lote y otra intenta archivarlo: archivar espera y, al final, se rechaza.
 2. Una persona está archivando un lote y otra intenta mover un animal a él: mover espera y, al final, se rechaza.
+3. Una persona está archivando un lote y otra **da de alta un animal en ese lote** desde el formulario: el alta espera y, al final, se rechaza con un 422 y el mensaje "No se puede asignar un animal a un lote archivado".
+4. Una persona está archivando un lote y otra **edita un animal para ponerlo en ese lote**: igual que el 3.
+
+En los escenarios 3 y 4, la persona 2 hace la petición **a la API de verdad** (rutas, validación y `AnimalController`), con la sesión del usuario de prueba, y el script comprueba también la respuesta: tiene que ser un 422 con su mensaje, nunca un error 500 de la base de datos. Ahí la persona 1 archiva con el servicio `CambiosLote` de verdad, dentro de una transacción que el script deja abierta.
 
 Las pruebas automáticas usan SQLite, que ignora los bloqueos (`lockForUpdate()`), así que esto solo se puede comprobar en MariaDB. El script lanza un segundo proceso de PHP (`concurrencia-lotes-hijo.php`) para que las dos operaciones ocurran a la vez de verdad.
 
@@ -30,16 +34,28 @@ Tarda unos segundos. El resultado correcto es:
 2. Persona 2 esperando el bloqueo del lote: sí
    Persona 2 al mover: RESULTADO: rechazado (No se puede asignar un animal a un lote archivado.)
    Final: lote archivado con 0 animal(es) activo(s) → OK
+3. Persona 2 esperando el bloqueo del lote: sí
+   Persona 2 al crear: RESULTADO: rechazado (422: No se puede asignar un animal a un lote archivado.)
+   Respuesta clara: sí → OK
+   Final: lote archivado con 0 animal(es) activo(s) → OK
+4. Persona 2 esperando el bloqueo del lote: sí
+   Persona 2 al editar: RESULTADO: rechazado (422: No se puede asignar un animal a un lote archivado.)
+   Respuesta clara: sí → OK
+   Final: lote archivado con 0 animal(es) activo(s) → OK
 ```
 
 Solo se ejecuta si `APP_ENV=local` y la conexión es MariaDB o MySQL. Usa la conexión del `.env`; no lleva credenciales escritas.
 
 ### Qué crea y qué borra
 
-- Crea **un usuario** (`prueba_concurrencia_xxxxxx`), **un lote** (`Lote prueba concurrencia xxxxxx`) y **un animal** de prueba (crotal `ES00009…`, de la factoría), y los movimientos de lote de ese animal.
-- Al terminar, también si algo falla, borra **solo eso**: los movimientos de ese animal, el animal, el lote y el usuario. No toca ningún otro dato.
+- Crea **un usuario** (`prueba_concurrencia_xxxxxx`), **un lote** (`Lote prueba concurrencia xxxxxx`) y **un animal** de prueba (crotal `ES00009…`, de la factoría), y los movimientos de lote de ese animal. El animal que la persona 2 intenta dar de alta en el escenario 3 (con un crotal `ES00009…` que no existe) solo se guarda si algo va mal.
+- Al terminar, también si algo falla, borra **solo eso**: los movimientos de esos dos animales, los animales que existan, el lote y el usuario. No toca ningún otro dato.
 
-### Contraprueba (para ver que la comprobación detecta el error)
+### Contrapruebas (para ver que la comprobación detecta el error)
+
+Haz cada una por separado y **deja el código como estaba** al terminar.
+
+**A. Sin bloquear el lote en el servicio.**
 
 1. En `app/Servicios/CambiosLote.php`, en el método `bloquear()`, quita `->lockForUpdate()`:
    ```php
@@ -47,3 +63,85 @@ Solo se ejecuta si `APP_ENV=local` y la conexión es MariaDB o MySQL. Usa la con
    ```
 2. Ejecuta el script. El escenario 1 debe terminar con `lote archivado con 1 animal(es) activo(s) → FALLO`. El escenario 2 puede salir `OK` o con un error 1020 de MariaDB, que a veces detecta el conflicto por su cuenta; lo importante es el escenario 1.
 3. **Vuelve a poner `->lockForUpdate()`** y ejecuta el script otra vez para confirmar que todo sale `OK`.
+
+**B. Sin bloquear el lote al principio del alta y la edición.**
+
+1. En `app/Http/Controllers/AnimalController.php`, en el método `bloquearDestino()`, quita `->lockForUpdate()`:
+   ```php
+   return $loteId === null ? null : Lote::whereKey($loteId)->firstOrFail();
+   ```
+2. Ejecuta el script. Los escenarios 3 y 4 deben terminar con `RESULTADO: error (500: … 1020 Record has changed since last read …)` y `Respuesta clara: NO → FALLO`. El lote sigue bien (`Final: … → OK`) porque `CambiosLote` lo bloquea después, pero la persona recibe un error 500 en lugar del mensaje.
+3. **Vuelve a poner `->lockForUpdate()`** y ejecuta el script otra vez para confirmar que todo sale `OK`.
+
+### Lo que enseñó esta comprobación
+
+Antes, el alta y la edición leían el lote de destino (`Lote::findOrFail`) **sin bloquearlo** dentro de la transacción, y después `CambiosLote` lo bloqueaba. Esa primera lectura normal fija lo que la transacción ve (en MariaDB 11.6 o posterior, ver la sección de bajas); si otra persona archivaba el lote entre medias, el bloqueo posterior fallaba con el error 1020 y la API respondía 500. Además, la edición guardaba el animal (que bloquea su fila) antes de bloquear el lote, al revés que `CambiosLote` (primero el lote, después los animales), lo que podía acabar en un *deadlock*. Ahora lo primero de la transacción es bloquear el lote de destino.
+
+## Concurrencia de bajas (`concurrencia-bajas.php`)
+
+### Qué comprueba
+
+Que dos personas que actúan a la vez nunca dejan los datos de las bajas en desacuerdo:
+
+1. Las dos dan de baja **el mismo animal**: la segunda espera y, al final, se rechaza. El animal queda con una sola baja vigente y su estado coincide con ella.
+2. Una persona está **anulando la baja** de un animal y otra intenta **archivar su lote**: archivar espera y, al final, se rechaza (el animal ya vuelve a estar activo).
+3. Una persona está **archivando un lote** y otra **anula la baja** de un animal de ese lote: anular espera, ve el lote ya archivado y saca al animal del lote.
+
+En los escenarios 2 y 3, lo importante es que nunca queda un lote archivado con animales activos.
+
+Como en el de lotes, la "persona 2" es un segundo proceso de PHP (`concurrencia-bajas-hijo.php`). La "persona 1" usa los servicios de verdad (`Bajas` y `CambiosLote`) dentro de una transacción que el script deja abierta: sus bloqueos siguen puestos hasta que el script la termina.
+
+### Cómo se ejecuta
+
+Con la base de datos de desarrollo en marcha (`docker compose -p ovidex-dev up -d`), desde la carpeta `backend`:
+
+```powershell
+php artisan tinker --execute="require 'tests/Manual/concurrencia-bajas.php';"
+```
+
+Tarda unos segundos. El resultado correcto es:
+
+```
+1. Persona 2 esperando: sí, en «select * from `animales` where `animales`.`id` = ? limit 1 f..»
+   Persona 2 al dar de baja: RESULTADO: rechazado (Este animal ya está de baja.)
+   Final: animal baja con 1 baja(s) vigente(s) → OK
+2. Persona 2 esperando: sí, en «select * from `lotes` where `lotes`.`id` = ? limit 1 for upd..»
+   Persona 2 al archivar: RESULTADO: rechazado (No se puede archivar un lote con animales activos.)
+   Final: lote activo con 1 animal(es) activo(s); el animal, activa y en el lote → OK
+3. Persona 2 esperando: sí, en «select * from `lotes` where `lotes`.`id` = ? limit 1 for upd..»
+   Persona 2 al anular: RESULTADO: hecho
+   Final: lote archivado con 0 animal(es) activo(s); el animal, activa y sin lote → OK
+```
+
+"Persona 2 esperando" muestra el principio de la consulta en la que espera: así se ve si espera en el bloqueo del servicio (`… for update`) o en otro sitio.
+
+Solo se ejecuta si `APP_ENV=local` y la conexión es MariaDB o MySQL. Usa la conexión del `.env`; no lleva credenciales escritas.
+
+### Qué crea y qué borra
+
+- Crea **un usuario** (`prueba_concurrencia_xxxxxx`), **dos lotes** (`Lote prueba concurrencia A xxxxxx` y `B xxxxxx`) y **tres animales** de prueba (crotal `ES00009…`, de la factoría), con sus bajas y los movimientos de lote que se generen.
+- Al terminar, también si algo falla, borra **solo eso**: las bajas y los movimientos de esos tres animales, los animales, los dos lotes y el usuario. No toca ningún otro dato.
+
+### Contrapruebas (para ver que la comprobación detecta el error)
+
+Haz cada una por separado y **deja el código como estaba** al terminar (vuelve a ejecutar el script para confirmar que todo sale `OK`).
+
+**A. Sin bloquear el lote.** En `app/Servicios/Bajas.php`, en el método `bloquearLote()`, quita `->lockForUpdate()`:
+
+```php
+return $id === null ? null : Lote::whereKey($id)->firstOrFail();
+```
+
+Los escenarios 2 y 3 deben terminar con `lote archivado con 1 animal(es) activo(s) … → FALLO`, y la persona 2 ya no espera (`Persona 2 esperando: NO`).
+
+**B. Sin bloquear el animal.** En el método `bloquearAnimal()`, quita `->lockForUpdate()`:
+
+```php
+return Animal::whereKey($id)->first();
+```
+
+En el escenario 1, la persona 2 ya no espera en el bloqueo, sino en el `insert into bajas`, y termina con un error de la base de datos (1020 o 1062). El resultado final sigue siendo `OK` porque lo para la **red de seguridad**: el índice único de `animal_vigente_id`, que no admite dos bajas vigentes del mismo animal. Pero en la API eso sería un error 500 en lugar del 422 con el mensaje "Este animal ya está de baja": el bloqueo es lo que da una respuesta limpia.
+
+### Lo que enseñó esta comprobación
+
+La primera versión de `anular()` leía el lote del animal **dentro** de la transacción, antes de bloquearlo. En MariaDB (11.6 o posterior, con `innodb_snapshot_isolation` activado, que es lo normal), la primera lectura normal de una transacción fija lo que esa transacción ve; si después bloquea una fila que otra persona ha cambiado desde entonces, MariaDB responde con el error 1020 ("Record has changed since last read"). En el escenario 3 eso hacía fallar la anulación con un error en lugar de sacar al animal del lote archivado. Ahora el lote se lee **antes** de abrir la transacción, y lo primero que se hace dentro es bloquear. Las pruebas automáticas (SQLite) no podían detectarlo.

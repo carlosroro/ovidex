@@ -9,6 +9,7 @@ use App\Enums\Sexo;
 use App\Enums\TipoElectronico;
 use App\Models\Animal;
 use App\Models\Lote;
+use App\Utilidades\FechaAproximada;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\In;
@@ -47,6 +48,20 @@ abstract class DatosAnimalRequest extends FormRequest
     }
 
     /**
+     * ¿El animal estará activo después de guardarlo? En un alta normal o en
+     * la edición de un activo, sí; en la edición de una baja, no. De esto
+     * depende qué campos son obligatorios: en los animales de baja (por
+     * ejemplo, ovejas antiguas rellenadas de memoria) el identificador
+     * electrónico, el origen y la fecha de compra pueden no saberse.
+     */
+    protected function seraActivo(): bool
+    {
+        $animal = $this->animalGuardado();
+
+        return $animal === null || $animal->estado === EstadoAnimal::Activa;
+    }
+
+    /**
      * Paso 1: normalizar los datos antes de validarlos.
      */
     protected function prepareForValidation(): void
@@ -72,38 +87,14 @@ abstract class DatosAnimalRequest extends FormRequest
             $cambios['reproductor'] = false;
         }
 
-        $fecha = $this->fechaNormalizada();
-        if ($fecha !== null) {
-            $cambios['fecha_nacimiento'] = $fecha;
+        // Con precisión de mes, la fecha se guarda con el día 1; con
+        // precisión de año, como el 1 de enero (ver PrecisionFecha).
+        $precision = PrecisionFecha::tryFrom((string) $this->input('precision_nacimiento'));
+        if ($precision !== null && $this->has('fecha_nacimiento')) {
+            $cambios['fecha_nacimiento'] = $precision->normalizar($this->input('fecha_nacimiento'));
         }
 
         $this->merge($cambios);
-    }
-
-    /**
-     * Con precisión de mes, la fecha se guarda con el día 1; con precisión de
-     * año, como el 1 de enero. Solo se toca si la fecha es válida: si no, se
-     * deja tal cual para que la regla de formato dé el error.
-     */
-    private function fechaNormalizada(): ?string
-    {
-        $fecha = $this->input('fecha_nacimiento');
-        $precision = PrecisionFecha::tryFrom((string) $this->input('precision_nacimiento'));
-
-        if (! is_string($fecha) || ! preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $fecha, $partes)) {
-            return null;
-        }
-
-        [, $anio, $mes, $dia] = $partes;
-        if (! checkdate((int) $mes, (int) $dia, (int) $anio)) {
-            return null;
-        }
-
-        return match ($precision) {
-            PrecisionFecha::Mes => "{$anio}-{$mes}-01",
-            PrecisionFecha::Anio => "{$anio}-01-01",
-            default => null,
-        };
     }
 
     /**
@@ -114,10 +105,14 @@ abstract class DatosAnimalRequest extends FormRequest
      */
     protected function reglasComunes(): array
     {
+        // En los animales activos son obligatorios; en los de baja pueden
+        // quedar vacíos ("no se sabe").
+        $obligatorioSiActivo = $this->seraActivo() ? 'required' : 'nullable';
+
         return [
             // Formato: ES + 12 dígitos, para todos los animales.
             'codigo_oficial' => ['required', 'string', 'regex:/^ES\d{12}$/'],
-            'tipo_electronico' => ['required', self::unoDe(TipoElectronico::class)],
+            'tipo_electronico' => [$obligatorioSiActivo, self::unoDe(TipoElectronico::class)],
             'nombre_o_numero' => ['nullable', 'string', 'max:40'],
             'sexo' => ['required', self::unoDe(Sexo::class)],
             'reproductor' => ['boolean'],
@@ -131,7 +126,18 @@ abstract class DatosAnimalRequest extends FormRequest
                 'date_format:Y-m-d',
                 'before_or_equal:today',
             ],
-            'origen' => ['required', self::unoDe(Origen::class)],
+            'origen' => [$obligatorioSiActivo, self::unoDe(Origen::class)],
+            // Datos de compra: solo con origen "comprada". La fecha es
+            // obligatoria si además el animal está activo. Que no sea
+            // anterior al nacimiento ni posterior a la baja, en after().
+            'fecha_compra' => [
+                'nullable',
+                Rule::requiredIf(fn () => $this->seraActivo() && $this->input('origen') === Origen::Comprada->value),
+                'prohibited_unless:origen,comprada',
+                'date_format:Y-m-d',
+                'before_or_equal:today',
+            ],
+            'procedencia' => ['nullable', 'string', 'max:100', 'prohibited_unless:origen,comprada'],
             // Que existan se comprueba aquí; que sean hembra/macho, en after().
             'madre_id' => ['nullable', 'uuid', 'exists:animales,id'],
             'padre_id' => ['nullable', 'uuid', 'exists:animales,id'],
@@ -168,7 +174,65 @@ abstract class DatosAnimalRequest extends FormRequest
             fn (Validator $validator) => $this->comprobarProgenitor($validator, 'madre_id', Sexo::Hembra),
             fn (Validator $validator) => $this->comprobarProgenitor($validator, 'padre_id', Sexo::Macho),
             fn (Validator $validator) => $this->comprobarLote($validator),
+            fn (Validator $validator) => $this->comprobarOrdenDeFechas($validator),
         ];
+    }
+
+    /**
+     * Orden de las fechas del animal: la compra no puede ser anterior al
+     * nacimiento y, si el animal está de baja, ni el nacimiento ni la compra
+     * pueden quedar después de su baja.
+     *
+     * Con fechas aproximadas solo se rechaza lo que es seguro que está mal
+     * (ver FechaAproximada). Cada comprobación se salta si alguna de sus
+     * fechas ya tiene un error o no se conoce.
+     */
+    private function comprobarOrdenDeFechas(Validator $validator): void
+    {
+        $errores = $validator->errors();
+        $nacimiento = $this->fechaNacimiento($validator);
+        $compra = $this->fechaCompra($validator);
+
+        if ($compra !== null && $nacimiento !== null && $compra->esSeguroAnteriorA($nacimiento)) {
+            $errores->add('fecha_compra', 'La fecha de compra no puede ser anterior al nacimiento.');
+        }
+
+        $baja = $this->animalGuardado()?->bajaVigente;
+        if ($baja === null) {
+            return;
+        }
+        $fechaBaja = FechaAproximada::desde($baja->fecha, $baja->precision_fecha);
+
+        if ($nacimiento !== null && $fechaBaja->esSeguroAnteriorA($nacimiento)) {
+            $errores->add('fecha_nacimiento', 'La fecha de nacimiento no puede ser posterior a la baja.');
+        }
+
+        if ($compra !== null && ! $errores->has('fecha_compra') && $fechaBaja->esSeguroAnteriorA($compra)) {
+            $errores->add('fecha_compra', 'La fecha de compra no puede ser posterior a la baja.');
+        }
+    }
+
+    /**
+     * Fecha de nacimiento recibida, como periodo. Null si no se conoce o si
+     * ya tiene un error (así no se añaden errores sobre una fecha que ya está
+     * mal).
+     */
+    protected function fechaNacimiento(Validator $validator): ?FechaAproximada
+    {
+        return $validator->errors()->hasAny(['fecha_nacimiento', 'precision_nacimiento'])
+            ? null
+            : FechaAproximada::desde($this->input('fecha_nacimiento'), $this->input('precision_nacimiento'));
+    }
+
+    /**
+     * Fecha de compra recibida. Null si no se indica o si ya tiene un error
+     * (por ejemplo, si es anterior al nacimiento).
+     */
+    protected function fechaCompra(Validator $validator): ?FechaAproximada
+    {
+        return $validator->errors()->has('fecha_compra')
+            ? null
+            : FechaAproximada::desde($this->input('fecha_compra'));
     }
 
     /**
@@ -265,6 +329,11 @@ abstract class DatosAnimalRequest extends FormRequest
             'fecha_nacimiento.date_format' => 'La fecha de nacimiento no es válida.',
             'fecha_nacimiento.before_or_equal' => 'La fecha de nacimiento no puede ser posterior a hoy.',
             'origen.required' => 'Elige el origen.',
+            'fecha_compra.required' => 'Indica la fecha de compra.',
+            'fecha_compra.prohibited_unless' => 'La fecha de compra solo se indica en los animales comprados.',
+            'fecha_compra.date_format' => 'La fecha de compra no es válida.',
+            'fecha_compra.before_or_equal' => 'La fecha de compra no puede ser posterior a hoy.',
+            'procedencia.prohibited_unless' => 'La procedencia solo se indica en los animales comprados.',
             'madre_id.exists' => 'La madre elegida no existe en el censo.',
             'padre_id.exists' => 'El padre elegido no existe en el censo.',
             'lote_id.exists' => 'El lote elegido no existe.',
@@ -297,6 +366,8 @@ abstract class DatosAnimalRequest extends FormRequest
             'precision_nacimiento' => 'fecha de nacimiento',
             'fecha_nacimiento' => 'la fecha de nacimiento',
             'origen' => 'origen',
+            'fecha_compra' => 'la fecha de compra',
+            'procedencia' => 'la procedencia',
             'madre_id' => 'la madre',
             'padre_id' => 'el padre',
             'lote_id' => 'el lote',

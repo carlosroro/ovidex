@@ -11,12 +11,14 @@ use App\Enums\TipoFoto;
 use Database\Factories\AnimalFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 /**
@@ -31,6 +33,9 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
  *   a mano.
  * - lote_id tampoco es asignable en bloque: solo lo cambia el servicio
  *   CambiosLote, que a la vez guarda el movimiento en el historial.
+ * - El estado solo lo cambia el servicio Bajas, a la vez que la baja.
+ * - tipo_electronico y origen pueden ser null ("no se sabe") en los
+ *   animales de baja (altas históricas).
  */
 #[Table('animales')]
 #[Fillable([
@@ -44,6 +49,8 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
     'fecha_nacimiento',
     'precision_nacimiento',
     'origen',
+    'fecha_compra',
+    'procedencia',
     'madre_id',
     'padre_id',
     'notas',
@@ -69,8 +76,25 @@ class Animal extends Model implements TieneFotos
             'fecha_nacimiento' => 'date',
             'precision_nacimiento' => PrecisionFecha::class,
             'origen' => Origen::class,
+            'fecha_compra' => 'date',
             'estado' => EstadoAnimal::class,
         ];
+    }
+
+    /**
+     * Antes de guardar: si el origen no es "comprada", el animal no tiene
+     * fecha de compra ni procedencia. La validación ya rechaza enviarlas con
+     * otro origen; esto cubre el caso de cambiar el origen al editar sin
+     * enviar esos campos, para que no queden datos de compra antiguos.
+     */
+    protected static function booted(): void
+    {
+        static::saving(function (Animal $animal) {
+            if ($animal->origen !== Origen::Comprada) {
+                $animal->fecha_compra = null;
+                $animal->procedencia = null;
+            }
+        });
     }
 
     /**
@@ -142,6 +166,27 @@ class Animal extends Model implements TieneFotos
     }
 
     /**
+     * Todas sus bajas, también las anuladas.
+     *
+     * @return HasMany<Baja, $this>
+     */
+    public function bajas(): HasMany
+    {
+        return $this->hasMany(Baja::class, 'animal_id');
+    }
+
+    /**
+     * Su baja vigente (null si está activo). Como mucho hay una: lo
+     * garantizan el servicio Bajas y un índice único de la base de datos.
+     *
+     * @return HasOne<Baja, $this>
+     */
+    public function bajaVigente(): HasOne
+    {
+        return $this->hasOne(Baja::class, 'animal_id')->whereNull('anulada_el');
+    }
+
+    /**
      * Usuario que dio de alta la ficha.
      *
      * @return BelongsTo<User, $this>
@@ -188,6 +233,44 @@ class Animal extends Model implements TieneFotos
             'fotos as tiene_foto_cara' => fn ($consulta) => $consulta->where('tipo', TipoFoto::Cara),
             'fotos as tiene_foto_costado' => fn ($consulta) => $consulta->where('tipo', TipoFoto::Costado),
         ];
+    }
+
+    /**
+     * Consulta con todo lo que lleva cada animal en el formato de listado:
+     * los indicadores de fotos y su baja vigente. La usan el listado del
+     * censo y las respuestas que devuelven animales en ese mismo formato
+     * (por ejemplo, el movimiento en bloque), para que el frontend reciba
+     * siempre los mismos campos.
+     *
+     * @return Builder<Animal>
+     */
+    public static function consultaDeListado(): Builder
+    {
+        return static::withExists(self::indicadoresFotos())->with('bajaVigente');
+    }
+
+    /**
+     * Carga lo que muestra la ficha: madre, padre, lote, baja vigente (con
+     * quién la registró), usuarios de auditoría, indicadores de fotos y todas
+     * sus fotos (con su autor), de la más reciente a la más antigua según
+     * cuándo se hicieron. La usan las respuestas que devuelven un animal en
+     * formato de ficha (censo y bajas).
+     */
+    public function cargarParaFicha(): static
+    {
+        return $this
+            ->load([
+                'madre',
+                'padre',
+                'lote',
+                'bajaVigente.creador',
+                'creador',
+                'modificador',
+                'fotos' => fn ($consulta) => $consulta->with('creador')
+                    ->orderByDesc('tomada_el')
+                    ->orderByDesc('created_at'),
+            ])
+            ->loadExists(self::indicadoresFotos());
     }
 
     /**

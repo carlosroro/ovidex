@@ -21,7 +21,7 @@ use Illuminate\Support\Str;
  *   modifica (aunque se haya renombrado o archivado a mano). Si ya existe
  *   OTRO lote con el mismo nombre, el de prueba no se crea y tampoco se
  *   colocan animales en él.
- * - Solo se colocan animales del rebaño de prueba (los crotales de
+ * - Solo se colocan animales del rebaño de prueba (los UUID fijos de
  *   CensoPruebaSeeder), y solo si están activos, no tienen lote y nunca han
  *   tenido un movimiento de lote. Un animal que ya se ha movido alguna vez
  *   (a mano o en una ejecución anterior) se deja donde esté.
@@ -160,9 +160,11 @@ class LotesPruebaSeeder extends Seeder
      */
     private function animalesSinTocar(array $numeros): array
     {
-        $codigos = array_map(fn (int $numero) => CensoPruebaSeeder::codigo($numero), $numeros);
+        // Por su UUID fijo, no por el crotal: así se encuentran aunque se les
+        // haya cambiado el crotal a mano.
+        $ids = array_map(fn (int $numero) => CensoPruebaSeeder::id($numero), $numeros);
 
-        return Animal::whereIn('codigo_oficial', $codigos)
+        return Animal::whereKey($ids)
             ->where('estado', EstadoAnimal::Activa)
             ->whereNull('lote_id')
             ->whereDoesntHave('movimientosLote')

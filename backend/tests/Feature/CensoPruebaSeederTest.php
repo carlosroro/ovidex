@@ -3,10 +3,13 @@
 namespace Tests\Feature;
 
 use App\Enums\EstadoAnimal;
+use App\Enums\Origen;
 use App\Enums\PrecisionFecha;
 use App\Enums\Sexo;
 use App\Models\Animal;
 use App\Models\User;
+use App\Utilidades\FechaAproximada;
+use Database\Seeders\BajasPruebaSeeder;
 use Database\Seeders\CensoPruebaSeeder;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\UsuariosPruebaSeeder;
@@ -114,13 +117,94 @@ class CensoPruebaSeederTest extends TestCase
         $this->assertSame(CensoPruebaSeeder::TOTAL, Animal::count());
     }
 
+    // --- UUID fijos y crotales ocupados ------------------------------------
+
+    public function test_cada_animal_tiene_un_uuid_fijo_derivado_de_su_numero(): void
+    {
+        $this->seed(CensoPruebaSeeder::class);
+
+        $this->assertSame('00000000-0000-4000-8000-000000000007', CensoPruebaSeeder::id(7));
+        $this->assertSame('ES000000000007', Animal::findOrFail(CensoPruebaSeeder::id(7))->codigo_oficial);
+        $this->assertSame(CensoPruebaSeeder::TOTAL, Animal::whereKey(
+            array_map(fn (int $n) => CensoPruebaSeeder::id($n), range(1, CensoPruebaSeeder::TOTAL))
+        )->count());
+
+        // La madre y el padre también se enlazan por su UUID fijo.
+        $animal15 = Animal::findOrFail(CensoPruebaSeeder::id(15));
+        $this->assertSame(CensoPruebaSeeder::id(5), $animal15->madre_id);
+        $this->assertSame(CensoPruebaSeeder::id(1), $animal15->padre_id);
+    }
+
+    public function test_un_crotal_cambiado_a_mano_no_se_duplica(): void
+    {
+        $this->seed(CensoPruebaSeeder::class);
+
+        // A mano, en desarrollo: se cambia el crotal del animal 5.
+        Animal::whereKey(CensoPruebaSeeder::id(5))->update(['codigo_oficial' => 'ES000000000777']);
+
+        $this->seed(CensoPruebaSeeder::class);
+
+        // No se vuelve a crear con su crotal original ni se toca el cambiado.
+        $this->assertSame(CensoPruebaSeeder::TOTAL, Animal::count());
+        $this->assertFalse(Animal::where('codigo_oficial', 'ES000000000005')->exists());
+        $this->assertSame('ES000000000777', Animal::findOrFail(CensoPruebaSeeder::id(5))->codigo_oficial);
+    }
+
+    public function test_si_otro_animal_usa_un_crotal_de_prueba_se_salta_sin_error(): void
+    {
+        $ajeno = Animal::factory()->create(['codigo_oficial' => 'ES000000000005', 'nombre_o_numero' => 'Ajeno']);
+
+        $this->seed(CensoPruebaSeeder::class);
+
+        // Se crean los demás; el 5 no, y el ajeno no cambia.
+        $this->assertSame(CensoPruebaSeeder::TOTAL, Animal::count());
+        $this->assertNull(Animal::find(CensoPruebaSeeder::id(5)));
+        $this->assertSame('Ajeno', $ajeno->fresh()->nombre_o_numero);
+
+        // Sus hijas (15 y 16) se crean sin madre.
+        $this->assertNull(Animal::findOrFail(CensoPruebaSeeder::id(15))->madre_id);
+        $this->assertNull(Animal::findOrFail(CensoPruebaSeeder::id(16))->madre_id);
+    }
+
+    // --- Datos de compra ---------------------------------------------------
+
+    public function test_los_comprados_tienen_fecha_de_compra_y_procedencia(): void
+    {
+        $this->seed(CensoPruebaSeeder::class);
+
+        $comprados = Animal::where('origen', Origen::Comprada)->get();
+        $this->assertGreaterThanOrEqual(1, $comprados->count());
+
+        $comprados->each(function (Animal $animal) {
+            $this->assertNotNull($animal->fecha_compra, "Sin fecha de compra en {$animal->codigo_oficial}");
+            $this->assertSame('Procedencia de prueba', $animal->procedencia);
+            $this->assertTrue($animal->fecha_compra->lte(today()), "Compra futura en {$animal->codigo_oficial}");
+
+            // Nunca es (ni puede ser) anterior al nacimiento.
+            $nacimiento = FechaAproximada::desde($animal->fecha_nacimiento, $animal->precision_nacimiento);
+            if ($nacimiento !== null) {
+                $this->assertTrue(
+                    $animal->fecha_compra->gte($nacimiento->fin()),
+                    "Compra antes del nacimiento en {$animal->codigo_oficial}",
+                );
+            }
+        });
+
+        $this->assertSame(0, Animal::where('origen', '!=', Origen::Comprada)
+            ->where(fn ($q) => $q->whereNotNull('fecha_compra')->orWhereNotNull('procedencia'))
+            ->count());
+    }
+
+    // --- Entornos ----------------------------------------------------------
+
     public function test_database_seeder_crea_el_censo_en_desarrollo(): void
     {
         config(['ovidex.seeder_password' => 'clave-de-prueba']);
 
         $this->seed(DatabaseSeeder::class);
 
-        $this->assertSame(CensoPruebaSeeder::TOTAL, Animal::count());
+        // El rebaño de prueba y las altas históricas (BajasPruebaSeeder).
+        $this->assertSame(CensoPruebaSeeder::TOTAL + count(BajasPruebaSeeder::HISTORICAS), Animal::count());
     }
 
     public function test_database_seeder_no_crea_animales_en_el_entorno_de_uso(): void
