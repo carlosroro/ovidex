@@ -1,0 +1,81 @@
+/*
+ * Desplegable con el aspecto de CampoTexto. Solo se cambia el recuadro
+ * cerrado: al tocarlo, el navegador abre su propio selector. Los colores
+ * salen de las variables del tema, así que vale para modo claro y oscuro
+ * (y "color-scheme" del tema hace que la lista nativa también sea oscura).
+ */
+.seleccion {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-2);
+}
+
+.seleccion__etiqueta {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.seleccion__recuadro {
+  position: relative;
+}
+
+.seleccion__entrada {
+  width: 100%;
+  min-height: var(--alto-control);
+  /* A la derecha, sitio para la flecha */
+  padding: 0 calc(var(--espacio-4) + 22px + var(--espacio-2)) 0 var(--espacio-4);
+  font: inherit;
+  font-size: 1.125rem; /* 18px; además evita que iOS amplíe la página */
+  color: var(--color-texto);
+  text-overflow: ellipsis;
+  background: var(--color-superficie);
+  border: 2px solid var(--color-borde-campo);
+  border-radius: var(--radio-campo);
+  /* Se quita la flecha del navegador para poner la nuestra (igual en todos) */
+  appearance: none;
+  cursor: pointer;
+}
+
+.seleccion__entrada:focus {
+  border-color: var(--color-principal);
+}
+
+/* Algunos navegadores de escritorio pintan las opciones con el fondo del
+   <select>; se fijan los colores del tema para que se lean en los dos modos */
+.seleccion__entrada option,
+.seleccion__entrada optgroup {
+  color: var(--color-texto);
+  background: var(--color-superficie);
+}
+
+.seleccion__flecha {
+  position: absolute;
+  top: 50%;
+  right: var(--espacio-4);
+  color: var(--color-texto-secundario);
+  transform: translateY(-50%);
+  /* Los toques sobre la flecha llegan al <select> */
+  pointer-events: none;
+}
+
+.seleccion__ayuda {
+  font-size: 0.9375rem;
+  color: var(--color-texto-atenuado);
+}
+
+.seleccion__error {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-2);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--color-error-texto);
+}
+
+.seleccion__error svg {
+  flex-shrink: 0;
+}
+
+.seleccion--error .seleccion__entrada {
+  border-color: var(--color-error-texto);
+}

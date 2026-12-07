@@ -191,6 +191,11 @@ En la pestaña Animales, un botón "Seleccionar" activa el modo:
 2. Volver atrás: el `down()` de cada migración deshace la suya (primero `movimientos_lote`, después la columna y por último `lotes`). En desarrollo, `php artisan migrate:rollback --step=3`.
 3. No hay datos reales que migrar.
 
+## Mejoras pendientes (fuera de este cambio)
+
+- **Seeder del censo y crotales cambiados a mano.** `CensoPruebaSeeder` decide si un animal de prueba ya existe buscando su crotal. Si en desarrollo se cambia a mano el crotal de un animal de prueba, al volver a ejecutar los seeders lo da por desaparecido y crea otro con el crotal original: el rebaño queda con dos animales que son el mismo. Después, `LotesPruebaSeeder` coloca el duplicado en un lote, porque es un animal de prueba sin movimientos. Posible solución: dar UUID fijos a los animales de prueba (como ya hacen los lotes) y comprobar por UUID, no por crotal.
+- **Cualquier 422 al archivar se interpreta como «tiene animales activos».** La pantalla del lote (`PantallaLote`) no lee el mensaje: si `POST /api/lotes/{id}/archivar` responde 422, explica que hay que sacar antes los animales, ofrece el enlace a `/rebano?lote=<id>` y recarga el censo. Hoy es correcto, porque es el único motivo por el que el backend rechaza el archivado con 422 (archivar un lote ya archivado no da error). Si el backend añade otro motivo, habrá que distinguirlos: por ejemplo, que `CambioLoteNoPermitido::loteConAnimales()` devuelva el error en un campo propio (`errors.animales`) y que el frontend compruebe ese campo.
+
 ## Open Questions
 
 - Ninguna. Confirmado en la revisión: reactivar lotes (decisión 6), tarjeta "Sin lote" en la lista de lotes y botón "Mover animales" en la pantalla del lote (decisión 12), etiqueta del lote en las tarjetas de Rebaño, los animales de baja conservan su lote sin contar en los recuentos (decisión 3) y un máximo de 500 animales por movimiento (decisión 6).

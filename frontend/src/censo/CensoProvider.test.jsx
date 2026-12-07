@@ -126,6 +126,32 @@ describe('CensoProvider', () => {
     expect(result.current.animales[0].raza).toBe('Raza B')
   })
 
+  it('guardarEnCenso acepta varios animales a la vez (tras moverlos de lote)', async () => {
+    listarAnimales.mockResolvedValue([animal(1), animal(2), animal(4)])
+    const { result } = usarCenso()
+    await act(() => result.current.recargar())
+
+    act(() =>
+      result.current.guardarEnCenso([
+        animal(4, { lote_id: 'lote-a' }),
+        animal(3, { lote_id: 'lote-a' }),
+        animal(1, { lote_id: 'lote-a' }),
+      ]),
+    )
+
+    // Sustituye los que ya estaban, añade el nuevo y conserva el orden
+    expect(result.current.animales.map((a) => a.id)).toEqual([
+      'id-1',
+      'id-2',
+      'id-3',
+      'id-4',
+    ])
+    expect(
+      result.current.animales.filter((a) => a.lote_id === 'lote-a'),
+    ).toHaveLength(3)
+    expect(listarAnimales).toHaveBeenCalledTimes(1)
+  })
+
   it('guardar durante una recarga lanza otra, que ya incluye el cambio', async () => {
     listarAnimales.mockResolvedValueOnce([animal(1)])
     const { result } = usarCenso()

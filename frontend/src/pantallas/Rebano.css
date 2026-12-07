@@ -38,3 +38,19 @@
   padding: 0;
   list-style: none;
 }
+
+/* Botones del modo Seleccionar, encima de la lista */
+.rebano__seleccion {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-2);
+}
+
+.rebano__seleccion > * {
+  flex: 1 1 auto;
+}
+
+/* Lo que ocupa la barra fija de selección (con dos filas en el móvil) */
+.rebano__hueco-seleccion {
+  height: 160px;
+}

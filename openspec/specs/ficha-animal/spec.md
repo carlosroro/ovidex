@@ -1,7 +1,7 @@
 # ficha-animal Specification
 
 ## Purpose
-Mostrar la ficha de un animal tipo DNI, con su código oficial destacado, sus datos principales, su madre y su padre, y pestañas para las secciones de la ficha.
+Mostrar la ficha de un animal tipo DNI, con su código oficial destacado, sus datos principales, su lote, su madre y su padre, y pestañas para las secciones de la ficha.
 ## Requirements
 ### Requirement: Ficha tipo DNI
 La ficha de un animal (`/rebano/:id`) SHALL mostrar, en una tarjeta destacada: dos huecos para las fotos de cara y de costado (con la miniatura de la foto actual o, si no la hay, el texto "Sin foto", y con el funcionamiento descrito en la capacidad de fotos de la ficha), el tipo de animal, el nombre o número como encabezado principal (o los últimos 4 dígitos del crotal si no tiene), una etiqueta de estado ("Activa" o "Baja"), el código oficial agrupado (`ES 0000 0000 0001`) en un bloque destacado con el título "Código oficial", y etiquetas de sexo, edad (si se conoce), tipo de identificador electrónico y reproductor (si lo es). La ficha MUST verse correctamente en modo claro y oscuro.
@@ -50,7 +50,7 @@ La ficha SHALL tener las pestañas Datos, Reproducción, Sanidad e Historial, co
 - **THEN** el foco pasa a la pestaña Reproducción y se selecciona
 
 ### Requirement: Pestaña Datos
-La pestaña Datos SHALL mostrar raza, nacimiento, origen, madre y padre, con un guion cuando no hay dato, y las notas si las hay. El nacimiento MUST mostrarse como `dd/mm/aaaa` si la precisión es exacta, como "mm/aaaa (aprox.)" si es de mes, como "aaaa (aprox.)" si es de año y como "Desconocida" si no se conoce. La madre y el padre MUST ser enlaces a sus fichas.
+La pestaña Datos SHALL mostrar lote, raza, nacimiento, origen, madre y padre, con un guion cuando no hay dato, y las notas si las hay. El nacimiento MUST mostrarse como `dd/mm/aaaa` si la precisión es exacta, como "mm/aaaa (aprox.)" si es de mes, como "aaaa (aprox.)" si es de año y como "Desconocida" si no se conoce. La madre y el padre MUST ser enlaces a sus fichas. El lote MUST ser un enlace a la pantalla del lote, seguido de "(archivado)" si el lote está archivado; si el animal no tiene lote, MUST mostrarse "Sin lote".
 
 #### Scenario: Nacimiento exacto
 - **WHEN** el animal nació el 14/03/2021 y la precisión es exacta
@@ -71,6 +71,18 @@ La pestaña Datos SHALL mostrar raza, nacimiento, origen, madre y padre, con un 
 #### Scenario: Sin padre
 - **WHEN** el animal no tiene padre
 - **THEN** en Padre aparece un guion
+
+#### Scenario: Ir al lote
+- **WHEN** el animal está en "Lote de prueba A" y el usuario pulsa el enlace del lote
+- **THEN** se abre la pantalla de ese lote
+
+#### Scenario: Sin lote
+- **WHEN** el animal no está en ningún lote
+- **THEN** en Lote aparece "Sin lote"
+
+#### Scenario: Lote archivado
+- **WHEN** el animal es una baja que sigue en un lote archivado
+- **THEN** en Lote aparece el enlace al lote seguido de "(archivado)"
 
 ### Requirement: Editar desde la ficha y volver
 La ficha SHALL tener un enlace "Rebaño" para volver a la lista (con la búsqueda y los filtros que tenía, si se llegó desde ella) y un botón "Editar" que lleva al formulario de edición de ese animal.

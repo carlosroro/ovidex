@@ -1,0 +1,76 @@
+/*
+ * Ventana de confirmación centrada. Todos los colores salen de las variables
+ * del tema, así que se adapta sola al modo claro y al oscuro. El borde fino
+ * la separa del fondo oscurecido en modo oscuro, donde la superficie y el
+ * velo son parecidos.
+ */
+.dialogo-confirmar {
+  width: calc(100% - 2 * var(--espacio-4));
+  max-width: 28rem;
+  max-height: 85dvh;
+  margin: auto;
+  padding: 0;
+  color: var(--color-texto);
+  background: var(--color-superficie);
+  border: 1px solid var(--color-borde-tarjeta);
+  border-radius: var(--radio-tarjeta);
+}
+
+/* El foco va a la ventana entera al abrirse: no se dibuja un marco alrededor */
+.dialogo-confirmar:focus {
+  outline: none;
+}
+
+.dialogo-confirmar[open] {
+  animation: dialogo-confirmar-aparecer 0.15s ease-out;
+}
+
+/* Valor de respaldo para navegadores que no pasan variables a ::backdrop */
+.dialogo-confirmar::backdrop {
+  background: var(--color-velo, rgb(0 0 0 / 50%));
+}
+
+.dialogo-confirmar__contenido {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-4);
+  padding: var(--espacio-5);
+}
+
+.dialogo-confirmar__titulo {
+  font-size: 1.25rem;
+}
+
+.dialogo-confirmar__texto {
+  color: var(--color-texto-secundario);
+}
+
+/* Botones uno al lado del otro; si no caben, uno debajo del otro */
+.dialogo-confirmar__botones {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--espacio-3);
+}
+
+.dialogo-confirmar__botones > * {
+  flex: 1 1 8rem;
+}
+
+@keyframes dialogo-confirmar-aparecer {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialogo-confirmar[open] {
+    animation: none;
+  }
+}

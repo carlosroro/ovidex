@@ -1,5 +1,9 @@
 import { normalizarCrotal } from '../utilidades/crotal.js'
 
+// Valores especiales del filtro de lote (el resto son ids de lotes)
+export const LOTE_TODOS = 'todos'
+export const LOTE_SIN = 'sin'
+
 /*
  * Busca y filtra en la lista completa del censo.
  *
@@ -16,12 +20,20 @@ import { normalizarCrotal } from '../utilidades/crotal.js'
  *     pegar un crotal entero "ES 0000 0000 0001").
  * - sexo: 'hembra', 'macho' o 'todos'.
  * - estado: 'activa', 'baja' o 'todos'.
+ * - lote: LOTE_TODOS ('todos'), LOTE_SIN ('sin': los que no están en
+ *   ningún lote) o el id de un lote.
  * - excluir: id de un animal que no debe aparecer.
  * El orden de la lista se conserva.
  */
 export function filtrarAnimales(
   animales,
-  { buscar = '', sexo = 'todos', estado = 'activa', excluir = null } = {},
+  {
+    buscar = '',
+    sexo = 'todos',
+    estado = 'activa',
+    lote = LOTE_TODOS,
+    excluir = null,
+  } = {},
 ) {
   const coincideTexto = criterioDeBusqueda(buscar)
 
@@ -29,9 +41,16 @@ export function filtrarAnimales(
     (animal) =>
       (sexo === 'todos' || animal.sexo === sexo) &&
       (estado === 'todos' || animal.estado === estado) &&
+      coincideLote(animal, lote) &&
       animal.id !== excluir &&
       coincideTexto(animal),
   )
+}
+
+function coincideLote(animal, lote) {
+  if (lote === LOTE_TODOS) return true
+  if (lote === LOTE_SIN) return !animal.lote_id
+  return animal.lote_id === lote
 }
 
 /*

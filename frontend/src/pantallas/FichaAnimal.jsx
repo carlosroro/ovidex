@@ -333,7 +333,19 @@ function PestanaDatos({ animal, estadoNavegacion, galeria }) {
       '—'
     )
 
+  // Lote: enlace a su pantalla; "(archivado)" si lo está (una baja puede
+  // seguir en un lote ya archivado)
+  const lote = animal.lote ? (
+    <>
+      <Link to={`/rebano/lotes/${animal.lote.id}`}>{animal.lote.nombre}</Link>
+      {animal.lote.estado === 'archivado' && ' (archivado)'}
+    </>
+  ) : (
+    'Sin lote'
+  )
+
   const filas = [
+    ['Lote', lote],
     ['Raza', animal.raza || '—'],
     [
       'Nacimiento',

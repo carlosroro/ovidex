@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { filtrarAnimales } from './filtrarAnimales.js'
+import { filtrarAnimales, LOTE_SIN, LOTE_TODOS } from './filtrarAnimales.js'
 
 // Animal de prueba con valores por defecto; cada caso cambia lo que necesita
 function animal(numero, cambios = {}) {
@@ -101,6 +101,52 @@ describe('filtrarAnimales', () => {
     expect(
       crotales(filtrarAnimales(censo, { buscar: 'prueba', sexo: 'hembra' })),
     ).toEqual(['ES000000004712'])
+  })
+
+  describe('por lote', () => {
+    const conLotes = [
+      animal(1, { lote_id: 'lote-a' }),
+      animal(2, { lote_id: 'lote-b' }),
+      animal(3, { lote_id: null }),
+      animal(4),
+      animal(5, { lote_id: 'lote-a', estado: 'baja' }),
+      animal(47, { lote_id: 'lote-a' }),
+    ]
+
+    it('"todos" no filtra por lote (y es el valor por defecto)', () => {
+      expect(filtrarAnimales(conLotes, { lote: LOTE_TODOS })).toHaveLength(5)
+      expect(filtrarAnimales(conLotes)).toHaveLength(5)
+    })
+
+    it('un lote: solo sus animales', () => {
+      expect(crotales(filtrarAnimales(conLotes, { lote: 'lote-a' }))).toEqual([
+        'ES000000000001',
+        'ES000000000047',
+      ])
+    })
+
+    it('"sin": los que no están en ningún lote, con lote_id nulo o sin él', () => {
+      expect(crotales(filtrarAnimales(conLotes, { lote: LOTE_SIN }))).toEqual([
+        'ES000000000003',
+        'ES000000000004',
+      ])
+    })
+
+    it('se combina con el estado', () => {
+      expect(
+        crotales(filtrarAnimales(conLotes, { lote: 'lote-a', estado: 'baja' })),
+      ).toEqual(['ES000000000005'])
+    })
+
+    it('se combina con la búsqueda', () => {
+      expect(
+        crotales(filtrarAnimales(conLotes, { lote: 'lote-a', buscar: '47' })),
+      ).toEqual(['ES000000000047'])
+    })
+
+    it('un lote que no existe no da resultados', () => {
+      expect(filtrarAnimales(conLotes, { lote: 'otro' })).toEqual([])
+    })
   })
 
   it('excluye el animal indicado', () => {

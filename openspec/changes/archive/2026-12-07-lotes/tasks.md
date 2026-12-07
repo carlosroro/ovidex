@@ -48,49 +48,52 @@
 
 ## 7. Datos de lotes en el frontend
 
-- [ ] 7.1 Crear `src/api/lotes.js` (`listarLotes`, `obtenerLote`, `crearLote`, `actualizarLote`, `archivarLote`, `reactivarLote`, `moverAnimales`) con sus pruebas
-- [ ] 7.2 Crear `src/lotes/LotesProvider.jsx` y `src/lotes/contexto.js` (`useLotes()`: `lotes`, `estado`, `recargar`, `guardarEnLotes`) con sus pruebas, y colocarlo junto a `CensoProvider` en `App.jsx`
-- [ ] 7.3 Hacer que `guardarEnCenso()` acepte también una lista de animales, con su prueba
-- [ ] 7.4 Crear `src/lotes/recuentos.js` (`recuentosPorLote()`: hembras y machos activos por lote y sin lote) con sus pruebas
-- [ ] 7.5 Añadir el filtro de lote (`todos`, `sin` o identificador) a `filtrarAnimales()` con sus pruebas
+- [x] 7.1 Crear `src/api/lotes.js` (`listarLotes`, `obtenerLote`, `crearLote`, `actualizarLote`, `archivarLote`, `reactivarLote`, `moverAnimales`) con sus pruebas
+- [x] 7.2 Crear `src/lotes/LotesProvider.jsx` y `src/lotes/contexto.js` (`useLotes()`: `lotes`, `estado`, `recargar`, `guardarEnLotes`) con sus pruebas, y colocarlo junto a `CensoProvider` en `App.jsx`
+- [x] 7.3 Hacer que `guardarEnCenso()` acepte también una lista de animales, con su prueba
+- [x] 7.4 Crear `src/lotes/recuentos.js` (`recuentosPorLote()`: hembras y machos activos por lote y sin lote) con sus pruebas
+- [x] 7.5 Añadir el filtro de lote (`todos`, `sin` o identificador) a `filtrarAnimales()` con sus pruebas
 
 ## 8. Componentes base
 
-- [ ] 8.1 Crear `CampoSeleccion` (etiqueta, `<select>` nativo con grupos, error y ayuda, con el aspecto de `CampoTexto` en modo claro y oscuro) con sus pruebas
-- [ ] 8.2 Crear `DialogoConfirmar` (`<dialog>` modal con título, texto, botón de acción y "Cancelar") con sus pruebas
-- [ ] 8.3 Crear `PestanasRebano` (enlaces "Animales" y "Lotes" con `aria-current`) con su prueba
+- [x] 8.1 Crear `CampoSeleccion` (etiqueta, `<select>` nativo con grupos, error y ayuda, con el aspecto de `CampoTexto` en modo claro y oscuro) con sus pruebas
+- [x] 8.2 Crear `DialogoConfirmar` (`<dialog>` modal con título, texto, botón de acción y "Cancelar") con sus pruebas
+- [x] 8.3 Crear `PestanasRebano` (enlaces "Animales" y "Lotes" con `aria-current`) con su prueba
 
 ## 9. Rebaño: pestañas, filtro y tarjetas
 
-- [ ] 9.1 Añadir las rutas de lotes en `App.jsx` (`/rebano/lotes`, `nuevo`, `:loteId` y `:loteId/editar`)
-- [ ] 9.2 Añadir las pestañas a Rebaño y el desplegable "Lote" (todos, sin lote, activos y grupo de archivados), leído y guardado en la dirección, tratando un lote desconocido como "todos"
-- [ ] 9.3 Añadir la etiqueta con el nombre del lote a `TarjetaAnimal`, con una opción para ocultarla
-- [ ] 9.4 Pruebas de Rebaño: pestañas, filtro por lote y "Sin lote", combinación con la búsqueda, conservación al volver de una ficha, lote desconocido y etiqueta en la tarjeta
+- [x] 9.1 Añadir las rutas de lotes en `App.jsx` (`/rebano/lotes`, `nuevo`, `:loteId` y `:loteId/editar`)
+- [x] 9.2 Añadir las pestañas a Rebaño y el desplegable "Lote" (todos, sin lote, activos y grupo de archivados), leído y guardado en la dirección, tratando un lote desconocido como "todos"
+- [x] 9.3 Añadir la etiqueta con el nombre del lote a `TarjetaAnimal`, con una opción para ocultarla
+- [x] 9.4 Pruebas de Rebaño: pestañas, filtro por lote y "Sin lote", combinación con la búsqueda, conservación al volver de una ficha, lote desconocido y etiqueta en la tarjeta
 
 ## 10. Modo Seleccionar
 
-- [ ] 10.1 Añadir el modo Seleccionar a Rebaño: botón, tarjetas como casillas de toda la tarjeta (bajas desactivadas), selección guardada al cambiar los filtros, "Seleccionar todos (n)" y "Quitar selección"
-- [ ] 10.2 Crear la barra fija de selección encima de la navegación inferior (contador anunciado, "Mover a lote" y "Cancelar"), respetando la zona segura del móvil
-- [ ] 10.3 Crear la hoja inferior para elegir el destino (lotes activos y "Sacar de su lote"), con el botón "Mover n animales", "Moviendo…", el aviso de error y el UUID de la operación generado en el navegador
-- [ ] 10.4 Al terminar: actualizar el censo con los animales devueltos, salir del modo y mostrar el aviso con el resultado
-- [ ] 10.5 Pruebas: activar y cancelar, marcar y desmarcar, bajas no seleccionables, seleccionar todos más allá del tramo, conservar la selección al buscar, mover, sacar, botón desactivado sin destino, error de conexión y lote archivado
+- [x] 10.1 Añadir el modo Seleccionar a Rebaño: botón, tarjetas como casillas de toda la tarjeta (bajas desactivadas), selección guardada al cambiar los filtros, "Seleccionar todos (n)" y "Quitar selección"
+- [x] 10.2 Crear la barra fija de selección encima de la navegación inferior (contador anunciado, "Mover a lote" y "Cancelar"), respetando la zona segura del móvil
+- [x] 10.3 Crear la hoja inferior para elegir el destino (lotes activos y "Sacar de su lote"), con el botón "Mover n animales", "Moviendo…", el aviso de error y el UUID de la operación generado en el navegador
+- [x] 10.4 Al terminar: actualizar el censo con los animales devueltos, salir del modo y mostrar el aviso con el resultado
+- [x] 10.5 Pruebas: activar y cancelar, marcar y desmarcar, bajas no seleccionables, seleccionar todos más allá del tramo, conservar la selección al buscar, mover, sacar, botón desactivado sin destino, error de conexión y lote archivado
 
 ## 11. Pantallas de lotes
 
-- [ ] 11.1 Crear la pantalla `ListaLotes` (filtro Activos/Archivados en la dirección, tarjetas con recuentos y etiqueta "Corderos", tarjeta "Sin lote", "Nuevo lote" y estados de carga, vacío y error)
-- [ ] 11.2 Crear la pantalla `PantallaLote` (datos, etiquetas, recuentos, notas, animales con `TarjetaAnimal` sin etiqueta de lote, "Mover animales", "Editar", pie de modificación y estados de carga, inexistente y error)
-- [ ] 11.3 Añadir a `PantallaLote` el archivado (desactivado con animales activos, confirmación con `DialogoConfirmar`) y la reactivación, actualizando la lista de lotes en memoria
-- [ ] 11.4 Crear `FormularioLote` (alta y edición, comprobación del nombre, UUID en el alta, "Guardando…", errores por campo y generales, sin volver al formulario con el botón atrás)
-- [ ] 11.5 Pruebas de `ListaLotes`, `PantallaLote` (incluido archivar, cancelar y reactivar) y `FormularioLote`
+- [x] 11.1 Crear la pantalla `ListaLotes` (filtro Activos/Archivados en la dirección, tarjetas con recuentos y etiqueta "Corderos", tarjeta "Sin lote", "Nuevo lote" y estados de carga, vacío y error)
+- [x] 11.2 Crear la pantalla `PantallaLote` (datos, etiquetas, recuentos, notas, animales con `TarjetaAnimal` sin etiqueta de lote, "Mover animales", "Editar", pie de modificación y estados de carga, inexistente y error)
+- [x] 11.3 Añadir a `PantallaLote` el archivado (desactivado con animales activos, confirmación con `DialogoConfirmar`) y la reactivación, actualizando la lista de lotes en memoria
+- [x] 11.4 Crear `FormularioLote` (alta y edición, comprobación del nombre, UUID en el alta, "Guardando…", errores por campo y generales, sin volver al formulario con el botón atrás)
+- [x] 11.5 Pruebas de `ListaLotes`, `PantallaLote` (incluido archivar, cancelar y reactivar) y `FormularioLote`
 
 ## 12. Ficha y formulario del animal
 
-- [ ] 12.1 Añadir la fila "Lote" a la pestaña Datos de `FichaAnimal` (enlace, "(archivado)" o "Sin lote") con sus pruebas
-- [ ] 12.2 Añadir el campo "Lote" a `FormularioAnimal` con `CampoSeleccion` (activos y, si es el caso, el archivado actual), enviar `lote_id` y mostrar su error en el campo
-- [ ] 12.3 Pruebas del formulario: alta en un lote, sacar del lote, archivados fuera de las opciones, animal en lote archivado y error de lote archivado
+- [x] 12.1 Añadir la fila "Lote" a la pestaña Datos de `FichaAnimal` (enlace, "(archivado)" o "Sin lote") con sus pruebas
+- [x] 12.2 Añadir el campo "Lote" a `FormularioAnimal` con `CampoSeleccion` (activos y, si es el caso, el archivado actual), enviar `lote_id` y mostrar su error en el campo
+- [x] 12.3 Pruebas del formulario: alta en un lote, sacar del lote, archivados fuera de las opciones, animal en lote archivado y error de lote archivado
 
 ## 13. Comprobación final
 
-- [ ] 13.1 Ejecutar las pruebas y el linter del frontend (`npm test` y `npm run lint`) y las del backend
-- [ ] 13.2 Probar a mano en el móvil (o en el modo móvil del navegador), en modo claro y oscuro: crear, editar, archivar y reactivar lotes, filtrar, mover varios animales con Seleccionar y cambiar el lote desde el formulario
-- [ ] 13.3 Revisar que no hay datos reales en el código, las pruebas ni el seeder
+- [x] 13.1 Ejecutar las pruebas y el linter del frontend (`npm test` y `npm run lint`) y las del backend
+- [x] 13.2 Probar a mano en el móvil (o en el modo móvil del navegador), en modo claro y oscuro: crear, editar, archivar y reactivar lotes, filtrar, mover varios animales con Seleccionar y cambiar el lote desde el formulario
+  - Revisar `DialogoConfirmar` y `CampoSeleccion` en modo claro y oscuro (contraste del texto, borde del diálogo sobre el fondo oscurecido, lista nativa de opciones)
+  - En el modo Seleccionar, comprobar en el móvil que la barra fija no tapa la última tarjeta ni queda tapada por el botón ➕, con y sin barra de gestos, y que la tarjeta marcada se distingue bien en los dos modos
+  - Probar en el navegador real que la tecla Escape y el toque fuera cierran el diálogo y que el foco va al diálogo al abrirse y vuelve al botón al cerrarse
+- [x] 13.3 Revisar que no hay datos reales en el código, las pruebas ni el seeder

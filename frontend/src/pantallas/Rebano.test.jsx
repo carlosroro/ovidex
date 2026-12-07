@@ -6,6 +6,7 @@ import { listarAnimales } from '../api/animales.js'
 import BarraNavegacion from '../componentes/BarraNavegacion.jsx'
 import CensoProvider from '../censo/CensoProvider.jsx'
 import { CensoContext, useCenso } from '../censo/contexto.js'
+import { LotesContext } from '../lotes/contexto.js'
 import Rebano from './Rebano.jsx'
 
 vi.mock('../api/animales.js', () => ({ listarAnimales: vi.fn() }))
@@ -33,14 +34,27 @@ const CENSO = [
     sexo: 'macho',
     reproductor: true,
     nombre_o_numero: 'Carnero Prueba',
+    lote_id: 'lote-b',
   }),
-  animal(2, { estado: 'baja', nombre_o_numero: 'Prueba Baja' }),
-  animal(12, { nombre_o_numero: 'Prueba Doce' }),
+  animal(2, {
+    estado: 'baja',
+    nombre_o_numero: 'Prueba Baja',
+    lote_id: 'lote-z',
+  }),
+  animal(12, { nombre_o_numero: 'Prueba Doce', lote_id: 'lote-a' }),
   animal(47, {
     fecha_nacimiento: '2021-03-14',
     precision_nacimiento: 'exacta',
+    lote_id: 'lote-a',
   }),
-  animal(4712, { nombre_o_numero: 'Prueba Siete' }),
+  animal(4712, { nombre_o_numero: 'Prueba Siete', lote_id: null }),
+]
+
+// Lotes de prueba, ya ordenados por nombre como los da LotesProvider
+const LOTES = [
+  { id: 'lote-a', nombre: 'Lote de prueba A', estado: 'activo' },
+  { id: 'lote-z', nombre: 'Lote de prueba archivado', estado: 'archivado' },
+  { id: 'lote-b', nombre: 'Lote de prueba B', estado: 'activo' },
 ]
 
 // Muestra la dirección actual, para comprobar los filtros guardados en ella
@@ -60,12 +74,23 @@ function rutas() {
       <Route path="/rebano" element={<Rebano />} />
       <Route path="/rebano/:id" element={<h1>Ficha</h1>} />
       <Route path="/rebano/nuevo" element={<h1>Alta</h1>} />
+      <Route path="/rebano/lotes" element={<h1>Lotes</h1>} />
     </Routes>
   )
 }
 
-// Rebaño con un censo falso (sin CensoProvider ni API)
-function pintar({ animales = CENSO, estado = 'listo', ruta = '/rebano' } = {}) {
+// Lista de lotes falsa (sin LotesProvider ni API)
+function lotesFalsos({ lotes = LOTES, estado = 'listo' } = {}) {
+  return { lotes, estado, recargar: vi.fn(), guardarEnLotes: vi.fn() }
+}
+
+// Rebaño con un censo y unos lotes falsos (sin proveedores ni API)
+function pintar({
+  animales = CENSO,
+  estado = 'listo',
+  ruta = '/rebano',
+  lotes = lotesFalsos(),
+} = {}) {
   const censo = {
     animales,
     estado,
@@ -75,14 +100,16 @@ function pintar({ animales = CENSO, estado = 'listo', ruta = '/rebano' } = {}) {
 
   render(
     <CensoContext value={censo}>
-      <MemoryRouter initialEntries={[ruta]}>
-        {rutas()}
-        <Direccion />
-      </MemoryRouter>
+      <LotesContext value={lotes}>
+        <MemoryRouter initialEntries={[ruta]}>
+          {rutas()}
+          <Direccion />
+        </MemoryRouter>
+      </LotesContext>
     </CensoContext>,
   )
 
-  return censo
+  return { censo, lotes }
 }
 
 const direccion = () => screen.getByTestId('direccion').textContent
@@ -95,7 +122,7 @@ describe('Rebaño', () => {
   })
 
   it('al entrar pide el censo', () => {
-    const censo = pintar()
+    const { censo } = pintar()
 
     expect(censo.recargar).toHaveBeenCalledTimes(1)
   })
@@ -150,8 +177,10 @@ describe('Rebaño', () => {
     render(
       <MemoryRouter initialEntries={['/rebano']}>
         <CensoProvider>
-          {rutas()}
-          <Direccion />
+          <LotesContext value={lotesFalsos()}>
+            {rutas()}
+            <Direccion />
+          </LotesContext>
         </CensoProvider>
       </MemoryRouter>,
     )
@@ -293,7 +322,7 @@ describe('Rebaño', () => {
   })
 
   it('si no se puede cargar, muestra el error y permite reintentar', async () => {
-    const censo = pintar({ animales: [], estado: 'error' })
+    const { censo } = pintar({ animales: [], estado: 'error' })
 
     expect(screen.getByRole('alert')).toHaveTextContent(
       'No se puede cargar el rebaño',
@@ -302,6 +331,157 @@ describe('Rebaño', () => {
 
     // Una vez al entrar y otra al reintentar
     expect(censo.recargar).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('Lotes en Rebaño', () => {
+  const desplegable = () => screen.getByLabelText('Lote')
+  const nombres = () =>
+    tarjetas().map(
+      (tarjeta) => tarjeta.querySelector('.tarjeta-animal__nombre').textContent,
+    )
+
+  it('al entrar pide también los lotes', () => {
+    const { lotes } = pintar()
+
+    expect(lotes.recargar).toHaveBeenCalledTimes(1)
+  })
+
+  it('muestra las pestañas con Animales como actual y lleva a Lotes', async () => {
+    pintar()
+
+    expect(screen.getByRole('link', { name: 'Animales' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+
+    await userEvent.click(screen.getByRole('link', { name: 'Lotes' }))
+
+    expect(direccion()).toBe('/rebano/lotes')
+  })
+
+  it('el desplegable tiene todos, sin lote, los activos y el grupo de archivados', () => {
+    pintar()
+
+    expect(desplegable()).toHaveValue('todos')
+    expect(
+      within(desplegable())
+        .getAllByRole('option')
+        .map((opcion) => opcion.textContent),
+    ).toEqual([
+      'Todos los lotes',
+      'Sin lote',
+      'Lote de prueba A',
+      'Lote de prueba B',
+      'Lote de prueba archivado',
+    ])
+    const archivados = within(desplegable()).getByRole('group', {
+      name: 'Archivados',
+    })
+    expect(within(archivados).getAllByRole('option')).toHaveLength(1)
+  })
+
+  it('sin lotes archivados no hay grupo "Archivados"', () => {
+    pintar({
+      lotes: lotesFalsos({
+        lotes: LOTES.filter((lote) => lote.estado === 'activo'),
+      }),
+    })
+
+    expect(within(desplegable()).queryByRole('group')).not.toBeInTheDocument()
+  })
+
+  it('al elegir un lote muestra solo sus animales activos y lo guarda en la dirección', async () => {
+    pintar()
+
+    await userEvent.selectOptions(desplegable(), 'Lote de prueba A')
+
+    expect(nombres()).toEqual(['Prueba Doce', 'Sin nombre'])
+    expect(screen.getByRole('status')).toHaveTextContent('2 animales')
+    expect(direccion()).toBe('/rebano?lote=lote-a')
+
+    // Volver a "Todos los lotes" lo quita de la dirección
+    await userEvent.selectOptions(desplegable(), 'Todos los lotes')
+    expect(tarjetas()).toHaveLength(4)
+    expect(direccion()).toBe('/rebano')
+  })
+
+  it('"Sin lote" muestra los activos que no están en ningún lote', async () => {
+    pintar()
+
+    await userEvent.selectOptions(desplegable(), 'Sin lote')
+
+    expect(nombres()).toEqual(['Prueba Siete'])
+    expect(direccion()).toBe('/rebano?lote=sin')
+  })
+
+  it('un lote archivado se combina con el filtro de estado', async () => {
+    pintar({ ruta: '/rebano?lote=lote-z' })
+
+    // De ese lote solo queda un animal de baja: con "Activas", ninguno
+    expect(tarjetas()).toHaveLength(0)
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Bajas' }))
+    expect(nombres()).toEqual(['Prueba Baja'])
+  })
+
+  it('se combina con la búsqueda', async () => {
+    pintar({ ruta: '/rebano?lote=lote-a' })
+
+    await userEvent.type(buscador(), '47')
+
+    expect(tarjetas()).toHaveLength(1)
+    expect(screen.getByRole('link', { name: /0047/ })).toBeInTheDocument()
+    expect(direccion()).toBe('/rebano?lote=lote-a&buscar=47')
+  })
+
+  it('al volver de una ficha conserva la búsqueda, el sexo y el lote', async () => {
+    pintar({ ruta: '/rebano?buscar=12&sexo=hembra&lote=lote-a' })
+
+    expect(buscador()).toHaveValue('12')
+    expect(screen.getByRole('radio', { name: 'Hembras' })).toBeChecked()
+    expect(desplegable()).toHaveValue('lote-a')
+    expect(nombres()).toEqual(['Prueba Doce'])
+
+    // Y la ficha recibe el lote para poder volver a la misma lista
+    await userEvent.click(screen.getByRole('link', { name: /Prueba Doce/ }))
+    expect(JSON.parse(screen.getByTestId('direccion').dataset.estado)).toEqual({
+      busquedaRebano: 'buscar=12&sexo=hembra&lote=lote-a',
+    })
+  })
+
+  it('un lote desconocido en la dirección se trata como "Todos los lotes"', () => {
+    pintar({ ruta: '/rebano?lote=no-existe' })
+
+    expect(desplegable()).toHaveValue('todos')
+    expect(tarjetas()).toHaveLength(4)
+  })
+
+  it('mientras llegan los lotes respeta el lote de la dirección', () => {
+    pintar({
+      ruta: '/rebano?lote=lote-a',
+      lotes: lotesFalsos({ lotes: [], estado: 'cargando' }),
+    })
+
+    expect(desplegable()).toHaveValue('lote-a')
+    expect(
+      within(desplegable()).getByRole('option', { name: 'Cargando lotes…' }),
+    ).toBeInTheDocument()
+    expect(nombres()).toEqual(['Prueba Doce', 'Sin nombre'])
+  })
+
+  it('cada tarjeta muestra la etiqueta de su lote, y ninguna si no tiene', () => {
+    pintar()
+
+    expect(screen.getByRole('link', { name: /Prueba Doce/ })).toHaveTextContent(
+      'Lote: Lote de prueba A',
+    )
+    expect(
+      screen.getByRole('link', { name: /Carnero Prueba/ }),
+    ).toHaveTextContent('Lote: Lote de prueba B')
+    expect(
+      screen.getByRole('link', { name: /Prueba Siete/ }),
+    ).not.toHaveTextContent('Lote')
   })
 })
 
@@ -416,8 +596,10 @@ describe('Fotos pendientes en Rebaño', () => {
     render(
       <MemoryRouter initialEntries={['/rebano']}>
         <CensoProvider>
-          {rutas()}
-          <SimularSubida />
+          <LotesContext value={lotesFalsos()}>
+            {rutas()}
+            <SimularSubida />
+          </LotesContext>
         </CensoProvider>
       </MemoryRouter>,
     )
@@ -441,6 +623,10 @@ describe('Rutas del rebaño', () => {
     '/rebano/nuevo',
     '/rebano/id-1/editar',
     '/rebano/sin-fotos',
+    '/rebano/lotes',
+    '/rebano/lotes/nuevo',
+    '/rebano/lotes/lote-a',
+    '/rebano/lotes/lote-a/editar',
   ])('en %s, "Rebaño" aparece destacado en la barra', (ruta) => {
     render(
       <MemoryRouter initialEntries={[ruta]}>

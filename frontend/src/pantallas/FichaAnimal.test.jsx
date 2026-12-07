@@ -78,6 +78,7 @@ function pintar({ ruta = '/rebano/id-15', estado } = {}) {
           <Route path="/rebano" element={<h1>Lista</h1>} />
           <Route path="/rebano/:id" element={<FichaAnimal />} />
           <Route path="/rebano/:id/editar" element={<h1>Editar</h1>} />
+          <Route path="/rebano/lotes/:loteId" element={<h1>Lote</h1>} />
         </Routes>
         <Direccion />
       </MemoryRouter>
@@ -220,6 +221,58 @@ describe('Ficha del animal', () => {
     expect(
       screen.queryByRole('heading', { name: 'Notas' }),
     ).not.toBeInTheDocument()
+  })
+
+  it('el lote es un enlace a la pantalla del lote', async () => {
+    obtenerAnimal.mockResolvedValue(
+      animal({
+        lote_id: 'lote-a',
+        lote: { id: 'lote-a', nombre: 'Lote de prueba A', estado: 'activo' },
+      }),
+    )
+    pintar()
+    await titulo()
+
+    expect(dato('Lote')).toHaveTextContent(/^Lote de prueba A$/)
+    await userEvent.click(
+      within(dato('Lote')).getByRole('link', { name: 'Lote de prueba A' }),
+    )
+
+    expect(direccion()).toBe('/rebano/lotes/lote-a')
+  })
+
+  it('sin lote muestra "Sin lote"', async () => {
+    obtenerAnimal.mockResolvedValue(animal({ lote_id: null, lote: null }))
+    pintar()
+    await titulo()
+
+    expect(dato('Lote')).toHaveTextContent('Sin lote')
+    expect(within(dato('Lote')).queryByRole('link')).not.toBeInTheDocument()
+  })
+
+  it('una baja en un lote archivado muestra el enlace y "(archivado)"', async () => {
+    obtenerAnimal.mockResolvedValue(
+      animal({
+        estado: 'baja',
+        lote_id: 'lote-z',
+        lote: {
+          id: 'lote-z',
+          nombre: 'Lote de prueba archivado',
+          estado: 'archivado',
+        },
+      }),
+    )
+    pintar()
+    await titulo()
+
+    expect(dato('Lote')).toHaveTextContent(
+      'Lote de prueba archivado (archivado)',
+    )
+    expect(
+      within(dato('Lote')).getByRole('link', {
+        name: 'Lote de prueba archivado',
+      }),
+    ).toHaveAttribute('href', '/rebano/lotes/lote-z')
   })
 
   it('el enlace a la madre abre su ficha y vuelve a la pestaña Datos', async () => {

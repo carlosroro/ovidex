@@ -1,15 +1,19 @@
 import { Route, Routes } from 'react-router'
 import CensoProvider from './censo/CensoProvider.jsx'
 import Marco from './componentes/Marco.jsx'
+import LotesProvider from './lotes/LotesProvider.jsx'
 import Ajustes from './pantallas/Ajustes.jsx'
 import Almacen from './pantallas/Almacen.jsx'
 import EstadoConexion from './pantallas/EstadoConexion.jsx'
 import FichaAnimal from './pantallas/FichaAnimal.jsx'
 import FormularioAnimal from './pantallas/FormularioAnimal.jsx'
+import FormularioLote from './pantallas/FormularioLote.jsx'
 import Inicio from './pantallas/Inicio.jsx'
+import ListaLotes from './pantallas/ListaLotes.jsx'
 import Login from './pantallas/Login.jsx'
 import Mas from './pantallas/Mas.jsx'
 import NoEncontrada from './pantallas/NoEncontrada.jsx'
+import PantallaLote from './pantallas/PantallaLote.jsx'
 import Rebano from './pantallas/Rebano.jsx'
 import RecorridoSinFotos from './pantallas/RecorridoSinFotos.jsx'
 import RutaProtegida from './sesion/RutaProtegida.jsx'
@@ -19,9 +23,9 @@ import RutaProtegida from './sesion/RutaProtegida.jsx'
  * - /login va suelta, sin barra inferior.
  * - El resto cuelga de <RutaProtegida> (sin sesión, lleva al login) y de
  *   <Marco>, que pinta la barra inferior y coloca cada pantalla en su <Outlet />.
- * - <CensoProvider> guarda la lista del censo para todas esas pantallas.
- *   Al estar dentro de <RutaProtegida>, al cerrarse la sesión desaparece
- *   y la lista se olvida.
+ * - <CensoProvider> y <LotesProvider> guardan la lista del censo y la de
+ *   lotes para todas esas pantallas. Al estar dentro de <RutaProtegida>, al
+ *   cerrarse la sesión desaparecen y las listas se olvidan.
  */
 function App() {
   return (
@@ -31,7 +35,9 @@ function App() {
         <Route
           element={
             <CensoProvider>
-              <Marco />
+              <LotesProvider>
+                <Marco />
+              </LotesProvider>
             </CensoProvider>
           }
         >
@@ -44,6 +50,13 @@ function App() {
             <Route path="sin-fotos" element={<RecorridoSinFotos />} />
             <Route path=":id" element={<FichaAnimal />} />
             <Route path=":id/editar" element={<FormularioAnimal />} />
+            {/* Pestaña Lotes. "lotes" es una ruta propia y gana a ":id" */}
+            <Route path="lotes">
+              <Route index element={<ListaLotes />} />
+              <Route path="nuevo" element={<FormularioLote />} />
+              <Route path=":loteId" element={<PantallaLote />} />
+              <Route path=":loteId/editar" element={<FormularioLote />} />
+            </Route>
           </Route>
           <Route path="almacen" element={<Almacen />} />
           <Route path="mas">
