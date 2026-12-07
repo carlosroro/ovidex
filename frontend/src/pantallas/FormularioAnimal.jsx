@@ -11,14 +11,25 @@ import AreaTexto from '../componentes/AreaTexto.jsx'
 import Aviso from '../componentes/Aviso.jsx'
 import Boton from '../componentes/Boton.jsx'
 import CabeceraPantalla from '../componentes/CabeceraPantalla.jsx'
+import CampoFechaPrecision from '../componentes/CampoFechaPrecision.jsx'
 import CampoSeleccion from '../componentes/CampoSeleccion.jsx'
 import CampoTexto from '../componentes/CampoTexto.jsx'
 import Casilla from '../componentes/Casilla.jsx'
 import GrupoOpciones from '../componentes/GrupoOpciones.jsx'
+import CamposBaja from '../bajas/CamposBaja.jsx'
+import { bajaParaApi, bajaVacia, erroresBaja } from '../bajas/datosBaja.js'
 import BuscadorAnimal from '../censo/BuscadorAnimal.jsx'
 import { useCenso } from '../censo/contexto.js'
 import { useLotes } from '../lotes/contexto.js'
 import { agruparDigitos, extraerDigitos } from '../utilidades/crotal.js'
+import {
+  errorFechaPrecision,
+  fechaPrecisionDesdeApi,
+  fechaPrecisionParaApi,
+  fechaPrecisionVacia,
+} from '../utilidades/fechaPrecision.js'
+import { fechaDeHoy } from '../utilidades/fechas.js'
+import { NO_SE_SABE } from '../utilidades/textosAnimal.js'
 import { nuevoUuid } from '../utilidades/uuid.js'
 import './FormularioAnimal.css'
 
@@ -33,35 +44,27 @@ const OPCIONES_SEXO = [
   { valor: 'macho', texto: 'Macho' },
 ]
 
-const OPCIONES_PRECISION = [
-  { valor: 'exacta', texto: 'Fecha exacta' },
-  { valor: 'mes', texto: 'Mes y año' },
-  { valor: 'anio', texto: 'Solo el año' },
-  { valor: 'desconocida', texto: 'Desconocida' },
-]
-
 const OPCIONES_ORIGEN = [
   { valor: 'nacida', texto: 'Nacida en la explotación' },
   { valor: 'comprada', texto: 'Comprada' },
 ]
 
-const MESES = [
-  'enero',
-  'febrero',
-  'marzo',
-  'abril',
-  'mayo',
-  'junio',
-  'julio',
-  'agosto',
-  'septiembre',
-  'octubre',
-  'noviembre',
-  'diciembre',
+// Valor de la opción "No se sabe" en el formulario; a la API va como null
+const DESCONOCIDO = 'desconocido'
+const OPCION_NO_SE_SABE = { valor: DESCONOCIDO, texto: NO_SE_SABE }
+
+// Pregunta del alta: "no" es el alta histórica (el animal ya no está)
+const OPCIONES_SIGUE = [
+  { valor: 'si', texto: 'Sí' },
+  { valor: 'no', texto: 'No, ya no está (alta histórica)' },
 ]
 
-// Mensaje de error común al mes y al año
-const ID_ERROR_MES_ANIO = 'formulario-animal-error-mes-anio'
+// Mensajes de la fecha de nacimiento, según su precisión
+const MENSAJES_NACIMIENTO = {
+  exacta: 'Indica la fecha de nacimiento.',
+  mes: 'Indica el mes y el año de nacimiento.',
+  anio: 'Indica el año de nacimiento (4 cifras).',
+}
 
 // Orden de los campos en pantalla: el foco va al primero que tenga error
 const ORDEN_CAMPOS = [
@@ -74,9 +77,17 @@ const ORDEN_CAMPOS = [
   'precision_nacimiento',
   'fecha_nacimiento',
   'origen',
+  'fecha_compra',
+  'procedencia',
   'madre_id',
   'padre_id',
   'lote_id',
+  // Sección Baja del alta histórica (en el sitio del lote)
+  'baja.motivo',
+  'baja.precision_fecha',
+  'baja.fecha',
+  'baja.causa',
+  'baja.detalle',
   'notas',
 ]
 
@@ -88,91 +99,96 @@ const VACIO = {
   sexo: '',
   reproductor: false,
   raza: '',
-  precision_nacimiento: 'exacta',
-  fecha: '', // fecha exacta "AAAA-MM-DD"
-  mes: '', // "01"…"12", para la precisión de mes
-  anio: '', // "AAAA", para las precisiones de mes y de año
+  // { precision, fecha, mes, anio }: ver utilidades/fechaPrecision.js
+  nacimiento: fechaPrecisionVacia('exacta'),
   origen: 'nacida',
+  fecha_compra: '', // solo con origen comprada
+  procedencia: '',
   madre: null, // { id, codigo_oficial, nombre_o_numero }
   padre: null,
   lote_id: '', // '' = sin lote (el <select> no admite null)
   notas: '',
+  // Alta histórica: el animal ya no está en el rebaño y se registra con su
+  // baja (ver bajas/datosBaja.js). Sin fecha inicial: es un hecho pasado.
+  historica: false,
+  baja: bajaVacia(),
 }
 
 /*
  * Convierte un animal de la API en los datos del formulario.
  */
 function datosDesdeAnimal(animal) {
-  const [anio = '', mes = ''] = (animal.fecha_nacimiento ?? '').split('-')
-
   return {
     digitos: extraerDigitos(animal.codigo_oficial),
-    tipo_electronico: animal.tipo_electronico,
+    // null (solo en animales de baja) = "No se sabe"
+    tipo_electronico: animal.tipo_electronico ?? DESCONOCIDO,
     nombre_o_numero: animal.nombre_o_numero ?? '',
     sexo: animal.sexo,
     reproductor: animal.reproductor,
     raza: animal.raza ?? '',
-    precision_nacimiento: animal.precision_nacimiento,
-    fecha:
-      animal.precision_nacimiento === 'exacta' ? animal.fecha_nacimiento : '',
-    mes,
-    anio,
-    origen: animal.origen,
+    nacimiento: fechaPrecisionDesdeApi(
+      animal.fecha_nacimiento,
+      animal.precision_nacimiento,
+    ),
+    origen: animal.origen ?? DESCONOCIDO,
+    fecha_compra: animal.fecha_compra ?? '',
+    procedencia: animal.procedencia ?? '',
     madre: animal.madre ?? null,
     padre: animal.padre ?? null,
     lote_id: animal.lote_id ?? '',
     notas: animal.notas ?? '',
-  }
-}
-
-/*
- * Fecha que se envía a la API, según la precisión: la exacta tal cual, la de
- * mes con el día 1, la de año con el 1 de enero y, si es desconocida, ninguna.
- */
-function fechaParaEnviar(datos) {
-  switch (datos.precision_nacimiento) {
-    case 'exacta':
-      return datos.fecha || null
-    case 'mes':
-      return datos.anio && datos.mes ? `${datos.anio}-${datos.mes}-01` : null
-    case 'anio':
-      return datos.anio ? `${datos.anio}-01-01` : null
-    default:
-      return null
+    historica: false,
+    baja: bajaVacia(),
   }
 }
 
 // Texto opcional: sin espacios sobrantes y null si queda vacío
 const textoOpcional = (texto) => texto.trim() || null
 
+// Opción sin elegir o "No se sabe": null
+const valorOpcional = (valor) => (valor && valor !== DESCONOCIDO ? valor : null)
+
 /*
- * Datos que se envían a la API (POST o PUT).
+ * Datos que se envían a la API (POST o PUT). En el alta histórica, sin lote
+ * (no se admite) y con la baja, que lleva su propio UUID.
  */
-function datosParaEnviar(datos) {
-  return {
+function datosParaEnviar(datos, idBaja) {
+  // Los datos de compra solo se envían con origen comprada
+  const comprada = datos.origen === 'comprada'
+  const cuerpo = {
     codigo_oficial: `ES${datos.digitos}`,
-    tipo_electronico: datos.tipo_electronico,
+    tipo_electronico: valorOpcional(datos.tipo_electronico),
     nombre_o_numero: textoOpcional(datos.nombre_o_numero),
     sexo: datos.sexo,
     // Solo un macho puede ser reproductor
     reproductor: datos.sexo === 'macho' && datos.reproductor,
     raza: textoOpcional(datos.raza),
-    precision_nacimiento: datos.precision_nacimiento,
-    fecha_nacimiento: fechaParaEnviar(datos),
-    origen: datos.origen,
+    precision_nacimiento: datos.nacimiento.precision,
+    fecha_nacimiento: fechaPrecisionParaApi(datos.nacimiento),
+    origen: valorOpcional(datos.origen),
+    fecha_compra: comprada ? datos.fecha_compra || null : null,
+    procedencia: comprada ? textoOpcional(datos.procedencia) : null,
     madre_id: datos.madre?.id ?? null,
     padre_id: datos.padre?.id ?? null,
-    lote_id: datos.lote_id || null,
     notas: textoOpcional(datos.notas),
   }
+
+  if (datos.historica) {
+    return { ...cuerpo, baja: { id: idBaja, ...bajaParaApi(datos.baja) } }
+  }
+  return { ...cuerpo, lote_id: datos.lote_id || null }
 }
 
 /*
  * Comprobación antes de enviar: obligatorios y formato. Lo demás (crotal
  * repetido, sexo de la madre, fecha futura…) lo comprueba la API.
- * Devuelve { campo: mensaje } con los errores encontrados.
+ * - seraActivo: false en el alta histórica y al editar un animal de baja.
+ *   Entonces el identificador, el origen y la fecha de compra no son
+ *   obligatorios (se rellenan de memoria).
+ * Devuelve { campo: mensaje } con los errores encontrados, con los nombres
+ * de campo de la API ("baja.motivo" para los de la baja).
  */
-function validar(datos) {
+function validar(datos, seraActivo) {
   const errores = {}
 
   if (!datos.digitos) errores.codigo_oficial = 'Escribe el código oficial.'
@@ -180,20 +196,46 @@ function validar(datos) {
     errores.codigo_oficial =
       'El código oficial debe ser ES seguido de 12 dígitos.'
 
-  if (!datos.tipo_electronico)
+  if (seraActivo && !valorOpcional(datos.tipo_electronico))
     errores.tipo_electronico = 'Elige el identificador electrónico.'
 
   if (!datos.sexo) errores.sexo = 'Elige el sexo.'
 
-  const anioValido = /^\d{4}$/.test(datos.anio)
-  if (datos.precision_nacimiento === 'exacta' && !datos.fecha)
-    errores.fecha_nacimiento = 'Indica la fecha de nacimiento.'
-  if (datos.precision_nacimiento === 'mes' && (!datos.mes || !anioValido))
-    errores.fecha_nacimiento = 'Indica el mes y el año de nacimiento.'
-  if (datos.precision_nacimiento === 'anio' && !anioValido)
-    errores.fecha_nacimiento = 'Indica el año de nacimiento (4 cifras).'
+  const errorNacimiento = errorFechaPrecision(
+    datos.nacimiento,
+    MENSAJES_NACIMIENTO,
+  )
+  if (errorNacimiento) errores.fecha_nacimiento = errorNacimiento
+
+  if (seraActivo && !valorOpcional(datos.origen))
+    errores.origen = 'Elige el origen.'
+
+  if (seraActivo && datos.origen === 'comprada' && !datos.fecha_compra)
+    errores.fecha_compra = 'Indica la fecha de compra.'
+
+  if (datos.historica) {
+    for (const [campo, mensaje] of Object.entries(erroresBaja(datos.baja))) {
+      errores[`baja.${campo}`] = mensaje
+    }
+  }
 
   return errores
+}
+
+// Etiqueta con "(obligatorio)" solo cuando lo es
+const obligatorio = (texto, es) => (es ? `${texto} (obligatorio)` : texto)
+
+// Opciones con "No se sabe" al final cuando el campo no es obligatorio
+const conNoSeSabe = (opciones, obligatorioEs) =>
+  obligatorioEs ? opciones : [...opciones, OPCION_NO_SE_SABE]
+
+// Errores de la sección Baja, sin el prefijo "baja." (como los usa CamposBaja)
+function erroresDeLaBaja(errores) {
+  return Object.fromEntries(
+    Object.entries(errores)
+      .filter(([campo]) => campo.startsWith('baja.'))
+      .map(([campo, mensaje]) => [campo.slice('baja.'.length), mensaje]),
+  )
 }
 
 /*
@@ -262,6 +304,8 @@ function ContenidoFormulario({ id }) {
   // UUID del animal nuevo: se genera una sola vez por formulario, así un
   // reintento tras un fallo de red envía el mismo (y no duplica el animal)
   const [idNuevo] = useState(() => nuevoUuid())
+  // Y el de la baja del alta histórica, por lo mismo
+  const [idBaja] = useState(() => nuevoUuid())
 
   // carga: 'cargando' | 'listo' | 'no-existe' | 'error' (solo en edición)
   const [carga, setCarga] = useState(edicion ? 'cargando' : 'listo')
@@ -326,11 +370,66 @@ function ContenidoFormulario({ id }) {
     }
   }
 
-  // Fecha exacta: se guardan también año y mes, para conservarlos si
-  // después se cambia a "Mes y año" o "Solo el año"
-  function cambiarFechaExacta(fecha) {
-    const [anio = '', mes = ''] = fecha.split('-')
-    cambiar({ fecha, anio, mes }, 'fecha_nacimiento')
+  // Cambia una parte del nacimiento (precisión, fecha, mes o año) y quita
+  // el error de la fecha
+  function cambiarNacimiento(cambios) {
+    setDatos((actuales) => ({
+      ...actuales,
+      nacimiento: { ...actuales.nacimiento, ...cambios },
+    }))
+    if (errores.fecha_nacimiento) {
+      setErrores(({ fecha_nacimiento: _quitado, ...resto }) => resto)
+    }
+  }
+
+  // Quita los errores de varios campos a la vez
+  function quitarErrores(nombres) {
+    if (!nombres.some((nombre) => errores[nombre])) return
+    setErrores((actuales) =>
+      Object.fromEntries(
+        Object.entries(actuales).filter(([campo]) => !nombres.includes(campo)),
+      ),
+    )
+  }
+
+  // Al dejar de ser comprada, los datos de compra se vacían (la API no los
+  // admite en otro origen)
+  function cambiarOrigen(origen) {
+    const compra =
+      origen === 'comprada' ? {} : { fecha_compra: '', procedencia: '' }
+    setDatos((actuales) => ({ ...actuales, origen, ...compra }))
+    quitarErrores(['origen', 'fecha_compra', 'procedencia'])
+  }
+
+  /*
+   * "¿Sigue en el rebaño?". Al volver a "Sí", "No se sabe" deja de
+   * ofrecerse: si estaba elegido, ninguna opción sale marcada y validar() lo
+   * trata como sin elegir, así que hay que elegir a conciencia. Los datos de
+   * la baja se conservan por si se vuelve a "No", pero no se envían.
+   */
+  function cambiarSigue(valor) {
+    setDatos((actuales) => ({ ...actuales, historica: valor === 'no' }))
+    // Los errores de los campos que aparecen o desaparecen
+    quitarErrores(
+      ORDEN_CAMPOS.filter(
+        (campo) => campo === 'lote_id' || campo.startsWith('baja.'),
+      ),
+    )
+  }
+
+  // Cambia una parte de la baja; la fecha y su precisión se corrigen juntas
+  function cambiarBaja(cambios) {
+    setDatos((actuales) => ({
+      ...actuales,
+      baja: { ...actuales.baja, ...cambios },
+    }))
+    quitarErrores(
+      Object.keys(cambios).flatMap((campo) =>
+        campo === 'fecha'
+          ? ['baja.fecha', 'baja.precision_fecha']
+          : [`baja.${campo}`],
+      ),
+    )
   }
 
   function mostrarErrores(nuevos) {
@@ -338,12 +437,17 @@ function ContenidoFormulario({ id }) {
     setErrores(nuevos)
   }
 
+  // Un animal de baja (ya guardado, o en el alta histórica) se registra de
+  // memoria: hay menos campos obligatorios y se admite "No se sabe"
+  const esBaja = original?.estado === 'baja'
+  const seraActivo = edicion ? !esBaja : !datos.historica
+
   async function guardar(evento) {
     evento.preventDefault()
     if (guardando) return
     setErrorGeneral(null)
 
-    const locales = validar(datos)
+    const locales = validar(datos, seraActivo)
     if (Object.keys(locales).length > 0) {
       mostrarErrores(locales)
       return
@@ -353,7 +457,7 @@ function ContenidoFormulario({ id }) {
     setGuardando(true)
 
     try {
-      const cuerpo = datosParaEnviar(datos)
+      const cuerpo = datosParaEnviar(datos, idBaja)
       const animal = edicion
         ? await actualizarAnimal(id, cuerpo)
         : await crearAnimal({ id: idNuevo, ...cuerpo })
@@ -388,7 +492,11 @@ function ContenidoFormulario({ id }) {
     }
   }
 
-  const titulo = edicion ? 'Editar animal' : 'Alta de animal'
+  const titulo = edicion
+    ? 'Editar animal'
+    : datos.historica
+      ? 'Alta histórica'
+      : 'Alta de animal'
   const cabecera = (
     <CabeceraPantalla
       titulo={titulo}
@@ -438,9 +546,6 @@ function ContenidoFormulario({ id }) {
     )
   }
 
-  const precision = datos.precision_nacimiento
-  const errorFecha = errores.fecha_nacimiento
-
   // Lote guardado del animal: el de la lista de lotes (más reciente) o, si
   // aún no ha llegado, el que trae el propio animal
   const loteActual = original?.lote_id
@@ -449,7 +554,6 @@ function ContenidoFormulario({ id }) {
       null)
     : null
   // Un animal de baja no puede cambiar de lote (lo impide también la API)
-  const esBaja = original?.estado === 'baja'
   const ayudaLote = esBaja
     ? 'Un animal de baja no se puede cambiar de lote.'
     : estadoLotes !== 'listo' && lotes.length === 0
@@ -462,6 +566,17 @@ function ContenidoFormulario({ id }) {
 
       {/* noValidate: los errores los muestra la app, no el navegador */}
       <form className="formulario-animal" onSubmit={guardar} noValidate>
+        {/* Solo en el alta: en la edición, la baja se lleva desde la ficha */}
+        {!edicion && (
+          <GrupoOpciones
+            leyenda="¿Sigue en el rebaño?"
+            variante="vertical"
+            opciones={OPCIONES_SIGUE}
+            valor={datos.historica ? 'no' : 'si'}
+            alCambiar={cambiarSigue}
+          />
+        )}
+
         <CampoTexto
           ref={refCampo('codigo_oficial')}
           etiqueta="Código oficial (obligatorio)"
@@ -482,8 +597,8 @@ function ContenidoFormulario({ id }) {
 
         <GrupoOpciones
           ref={refCampo('tipo_electronico')}
-          leyenda="Identificador electrónico (obligatorio)"
-          opciones={OPCIONES_TIPO}
+          leyenda={obligatorio('Identificador electrónico', seraActivo)}
+          opciones={conNoSeSabe(OPCIONES_TIPO, seraActivo)}
           valor={datos.tipo_electronico}
           alCambiar={(valor) =>
             cambiar({ tipo_electronico: valor }, 'tipo_electronico')
@@ -542,88 +657,54 @@ function ContenidoFormulario({ id }) {
           error={errores.raza}
         />
 
-        <div className="formulario-animal__fecha">
-          <GrupoOpciones
-            ref={refCampo('precision_nacimiento')}
-            leyenda="Fecha de nacimiento"
-            opciones={OPCIONES_PRECISION}
-            valor={precision}
-            alCambiar={(valor) =>
-              cambiar({ precision_nacimiento: valor }, 'fecha_nacimiento')
-            }
-            error={errores.precision_nacimiento}
-          />
-
-          {precision === 'exacta' && (
-            <CampoTexto
-              ref={refCampo('fecha_nacimiento')}
-              etiqueta="Fecha"
-              type="date"
-              max={hoy()}
-              value={datos.fecha}
-              onChange={(e) => cambiarFechaExacta(e.target.value)}
-              error={errorFecha}
-            />
-          )}
-
-          {precision === 'mes' && (
-            <div className="formulario-animal__mes-anio-bloque">
-              <div className="formulario-animal__mes-anio">
-                <Selector
-                  ref={refCampo('fecha_nacimiento')}
-                  etiqueta="Mes"
-                  value={datos.mes}
-                  onChange={(e) =>
-                    cambiar({ mes: e.target.value }, 'fecha_nacimiento')
-                  }
-                  invalido={Boolean(errorFecha)}
-                  aria-describedby={errorFecha ? ID_ERROR_MES_ANIO : undefined}
-                >
-                  <option value="">Elige…</option>
-                  {MESES.map((mes, i) => (
-                    <option key={mes} value={String(i + 1).padStart(2, '0')}>
-                      {mes}
-                    </option>
-                  ))}
-                </Selector>
-                {/* El error va debajo de los dos campos (en la columna del
-                    año no cabe); los dos se marcan y lo enlazan */}
-                <CampoAnio
-                  valor={datos.anio}
-                  alCambiar={(anio) => cambiar({ anio }, 'fecha_nacimiento')}
-                  className={errorFecha ? 'campo--error' : ''}
-                  aria-invalid={errorFecha ? true : undefined}
-                  aria-describedby={errorFecha ? ID_ERROR_MES_ANIO : undefined}
-                />
-              </div>
-              {errorFecha && (
-                <p id={ID_ERROR_MES_ANIO} className="formulario-animal__error">
-                  <CircleAlert size={18} aria-hidden="true" />
-                  {errorFecha}
-                </p>
-              )}
-            </div>
-          )}
-
-          {precision === 'anio' && (
-            <CampoAnio
-              ref={refCampo('fecha_nacimiento')}
-              valor={datos.anio}
-              alCambiar={(anio) => cambiar({ anio }, 'fecha_nacimiento')}
-              error={errorFecha}
-            />
-          )}
-        </div>
+        <CampoFechaPrecision
+          leyenda="Fecha de nacimiento"
+          valor={datos.nacimiento}
+          alCambiar={cambiarNacimiento}
+          error={errores.fecha_nacimiento}
+          errorPrecision={errores.precision_nacimiento}
+          refPrecision={refCampo('precision_nacimiento')}
+          refFecha={refCampo('fecha_nacimiento')}
+        />
 
         <GrupoOpciones
           ref={refCampo('origen')}
-          leyenda="Origen (obligatorio)"
+          leyenda={obligatorio('Origen', seraActivo)}
           variante="vertical"
-          opciones={OPCIONES_ORIGEN}
+          opciones={conNoSeSabe(OPCIONES_ORIGEN, seraActivo)}
           valor={datos.origen}
-          alCambiar={(valor) => cambiar({ origen: valor }, 'origen')}
+          alCambiar={cambiarOrigen}
           error={errores.origen}
         />
+
+        {datos.origen === 'comprada' && (
+          <>
+            <CampoTexto
+              ref={refCampo('fecha_compra')}
+              etiqueta={obligatorio('Fecha de compra', seraActivo)}
+              ayuda={seraActivo ? undefined : 'Opcional.'}
+              type="date"
+              max={fechaDeHoy()}
+              value={datos.fecha_compra}
+              onChange={(e) =>
+                cambiar({ fecha_compra: e.target.value }, 'fecha_compra')
+              }
+              error={errores.fecha_compra}
+            />
+
+            <CampoTexto
+              ref={refCampo('procedencia')}
+              etiqueta="Procedencia (opcional)"
+              ayuda="Por ejemplo, de quién se compró."
+              maxLength={100}
+              value={datos.procedencia}
+              onChange={(e) =>
+                cambiar({ procedencia: e.target.value }, 'procedencia')
+              }
+              error={errores.procedencia}
+            />
+          </>
+        )}
 
         <BuscadorAnimal
           ref={refCampo('madre_id')}
@@ -645,16 +726,39 @@ function ContenidoFormulario({ id }) {
           error={errores.padre_id}
         />
 
-        <CampoSeleccion
-          ref={refCampo('lote_id')}
-          etiqueta="Lote"
-          opciones={opcionesLote(lotes, loteActual)}
-          value={datos.lote_id}
-          onChange={(e) => cambiar({ lote_id: e.target.value }, 'lote_id')}
-          disabled={esBaja}
-          ayuda={ayudaLote}
-          error={errores.lote_id}
-        />
+        {/* En el alta histórica, la baja ocupa el sitio del lote: un animal
+            que ya no está no puede estar en un lote */}
+        {datos.historica ? (
+          <section
+            className="formulario-animal__baja"
+            aria-labelledby="formulario-animal-baja"
+          >
+            <h2
+              id="formulario-animal-baja"
+              className="formulario-animal__seccion"
+            >
+              Baja
+            </h2>
+            <CamposBaja
+              valor={datos.baja}
+              alCambiar={cambiarBaja}
+              conPrecision
+              errores={erroresDeLaBaja(errores)}
+              refCampo={(nombre) => refCampo(`baja.${nombre}`)}
+            />
+          </section>
+        ) : (
+          <CampoSeleccion
+            ref={refCampo('lote_id')}
+            etiqueta="Lote"
+            opciones={opcionesLote(lotes, loteActual)}
+            value={datos.lote_id}
+            onChange={(e) => cambiar({ lote_id: e.target.value }, 'lote_id')}
+            disabled={esBaja}
+            ayuda={ayudaLote}
+            error={errores.lote_id}
+          />
+        )}
 
         <AreaTexto
           ref={refCampo('notas')}
@@ -703,55 +807,6 @@ function PrefijoEs({ className }) {
       ES
     </span>
   )
-}
-
-/*
- * Campo del año (4 cifras, teclado numérico). El resto de props (className,
- * aria-…) van a CampoTexto.
- */
-function CampoAnio({ valor, alCambiar, ...resto }) {
-  return (
-    <CampoTexto
-      etiqueta="Año"
-      inputMode="numeric"
-      autoComplete="off"
-      maxLength={4}
-      placeholder="AAAA"
-      value={valor}
-      onChange={(e) => alCambiar(e.target.value.replace(/\D/g, ''))}
-      {...resto}
-    />
-  )
-}
-
-/*
- * Lista desplegable (<select>) con el aspecto de CampoTexto.
- */
-function Selector({ etiqueta, invalido, children, ref, ...resto }) {
-  const id = `selector-${etiqueta.toLowerCase()}`
-  return (
-    <div className={invalido ? 'campo campo--error' : 'campo'}>
-      <label htmlFor={id} className="campo__etiqueta">
-        {etiqueta}
-      </label>
-      <select
-        ref={ref}
-        id={id}
-        className="campo__entrada formulario-animal__selector"
-        aria-invalid={invalido || undefined}
-        {...resto}
-      >
-        {children}
-      </select>
-    </div>
-  )
-}
-
-// Fecha de hoy "AAAA-MM-DD" (en la zona horaria del móvil)
-function hoy() {
-  const ahora = new Date()
-  const dos = (n) => String(n).padStart(2, '0')
-  return `${ahora.getFullYear()}-${dos(ahora.getMonth() + 1)}-${dos(ahora.getDate())}`
 }
 
 export default FormularioAnimal

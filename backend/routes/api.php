@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AnimalController;
+use App\Http\Controllers\BajaController;
 use App\Http\Controllers\EstadoController;
 use App\Http\Controllers\FotoController;
 use App\Http\Controllers\LoteController;
@@ -59,6 +60,20 @@ Route::middleware('auth:sanctum')->group(function () {
     // sola operación. El historial no tiene más rutas: los movimientos no se
     // crean, editan ni borran sueltos.
     Route::post('/movimientos-lote', MovimientoLoteController::class)->name('movimientos-lote.store');
+
+    // Bajas: dar de baja (POST /bajas), corregir (PUT /bajas/{baja}) y
+    // anular (POST /bajas/{baja}/anular). No hay ruta de borrar (un DELETE
+    // responde 405): una baja equivocada se anula y queda guardada. Tampoco
+    // hay listado: las bajas se ven a través de su animal.
+    Route::post('/bajas', [BajaController::class, 'store'])->name('bajas.store');
+
+    Route::controller(BajaController::class)
+        ->prefix('bajas/{baja}')
+        ->whereUuid('baja')
+        ->group(function () {
+            Route::put('/', 'update')->name('bajas.update');
+            Route::post('/anular', 'anular')->name('bajas.anular');
+        });
 
     // Fotos. La subida cuelga del animal, porque necesita saber de quién es
     // la foto. Ver y borrar son genéricas (/fotos/{foto}): servirán igual

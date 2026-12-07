@@ -18,6 +18,15 @@ function partesDeFecha(texto) {
 const dosCifras = (numero) => String(numero).padStart(2, '0')
 
 /*
+ * Fecha de hoy "AAAA-MM-DD", en la zona horaria del móvil (no en UTC: a las
+ * 00:30 en España, toISOString() aún daría el día anterior).
+ * "ahora" se puede indicar para las pruebas.
+ */
+export function fechaDeHoy(ahora = new Date()) {
+  return `${ahora.getFullYear()}-${dosCifras(ahora.getMonth() + 1)}-${dosCifras(ahora.getDate())}`
+}
+
+/*
  * Fecha y hora en formato ISO con el desfase horario del móvil:
  * "2026-11-28T00:30:00+01:00".
  *
@@ -59,13 +68,14 @@ export function formatearFecha(texto) {
 }
 
 /*
- * Nacimiento según lo que se sabe de la fecha:
+ * Fecha según lo que se sabe de ella (su precisión), para el nacimiento o la
+ * baja:
  * - exacta: "14/03/2021"
  * - mes: "03/2021 (aprox.)"
  * - anio: "2021 (aprox.)"
  * - desconocida (o sin fecha): "Desconocida"
  */
-export function formatearNacimiento(fecha, precision) {
+export function formatearFechaConPrecision(fecha, precision) {
   const partes = partesDeFecha(fecha)
 
   if (!partes || precision === 'desconocida') return 'Desconocida'
@@ -78,6 +88,9 @@ export function formatearNacimiento(fecha, precision) {
 
   return formatearFecha(fecha)
 }
+
+/* Nacimiento: igual que formatearFechaConPrecision(). */
+export const formatearNacimiento = formatearFechaConPrecision
 
 /*
  * Edad a partir de la fecha de nacimiento, o null si no se conoce:

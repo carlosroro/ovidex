@@ -1,9 +1,24 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ChevronLeft, CircleHelp, Clock, Pencil, RefreshCw } from 'lucide-react'
+import {
+  ChevronLeft,
+  CircleHelp,
+  CircleMinus,
+  Clock,
+  Pencil,
+  RefreshCw,
+  Undo2,
+} from 'lucide-react'
 import { Link, useLocation, useParams } from 'react-router'
 import { obtenerAnimal } from '../api/animales.js'
+import { anularBaja } from '../api/bajas.js'
 import { ErrorApi } from '../api/cliente.js'
 import { borrarFoto } from '../api/fotos.js'
+import {
+  explicacionAnular,
+  resultadoAnulacion,
+} from '../bajas/textosAnulacion.js'
+import { useCenso } from '../censo/contexto.js'
+import DialogoConfirmar from '../componentes/DialogoConfirmar.jsx'
 import {
   fotoDeTipo,
   fotosDeGaleria,
@@ -25,7 +40,11 @@ import {
   formatearNacimiento,
 } from '../utilidades/fechas.js'
 import {
+  fechaDeBaja,
+  NO_CONSTA,
+  TEXTOS_CAUSA_MUERTE,
   TEXTOS_ESTADO,
+  TEXTOS_MOTIVO_BAJA,
   TEXTOS_ORIGEN,
   TEXTOS_SEXO,
   TEXTOS_TIPO_ELECTRONICO,
@@ -128,6 +147,37 @@ function ContenidoFicha({ id }) {
     await fotos.recargar()
   }
 
+  // ---- Anular la baja ----
+
+  const { guardarEnCenso } = useCenso()
+  const [anulacion, setAnulacion] = useState({
+    abierta: false,
+    ocupada: false,
+    error: null,
+  })
+  // Mensaje tras anular: qué ha pasado (y si se ha quedado sin lote)
+  const [resultado, setResultado] = useState(null)
+
+  async function anular() {
+    setAnulacion({ abierta: true, ocupada: true, error: null })
+    try {
+      const actualizado = await anularBaja(animal.baja.id)
+      guardarEnCenso(actualizado)
+      setResultado(resultadoAnulacion(animal, actualizado))
+      setCarga({ estado: 'listo', animal: actualizado })
+      setAnulacion({ abierta: false, ocupada: false, error: null })
+    } catch (error) {
+      setAnulacion({
+        abierta: true,
+        ocupada: false,
+        error:
+          error instanceof ErrorApi && error.tipo === 'red'
+            ? 'No se puede conectar con el servidor. Vuelve a intentarlo.'
+            : 'No se ha podido anular la baja. Vuelve a intentarlo.',
+      })
+    }
+  }
+
   return (
     <>
       <div className="ficha__barra">
@@ -185,6 +235,11 @@ function ContenidoFicha({ id }) {
 
       {carga.estado === 'listo' && (
         <>
+          {resultado && (
+            <Aviso variante="correcto" titulo="Baja anulada">
+              {resultado}
+            </Aviso>
+          )}
           <TarjetaDni
             animal={animal}
             huecos={['cara', 'costado'].map((tipo) => (
@@ -201,6 +256,28 @@ function ContenidoFicha({ id }) {
               />
             ))}
           />
+          {animal.estado === 'baja' && animal.baja && (
+            <BloqueBaja
+              animal={animal}
+              estadoNavegacion={estadoNavegacion}
+              alAnular={() =>
+                setAnulacion({ abierta: true, ocupada: false, error: null })
+              }
+            />
+          )}
+          <DialogoConfirmar
+            abierto={anulacion.abierta}
+            titulo="¿Anular la baja?"
+            textoAccion="Anular baja"
+            alConfirmar={anular}
+            alCancelar={() =>
+              setAnulacion({ abierta: false, ocupada: false, error: null })
+            }
+            ocupado={anulacion.ocupada}
+            error={anulacion.error}
+          >
+            <p>{explicacionAnular(animal)}</p>
+          </DialogoConfirmar>
           <Pestanas
             etiqueta="Secciones de la ficha"
             seleccionada={pestana}
@@ -302,11 +379,14 @@ function TarjetaDni({ animal, huecos }) {
               <Etiqueta>{edad}</Etiqueta>
             </li>
           )}
-          <li>
-            <Etiqueta>
-              {TEXTOS_TIPO_ELECTRONICO[animal.tipo_electronico]}
-            </Etiqueta>
-          </li>
+          {/* En un alta histórica puede no saberse */}
+          {animal.tipo_electronico && (
+            <li>
+              <Etiqueta>
+                {TEXTOS_TIPO_ELECTRONICO[animal.tipo_electronico]}
+              </Etiqueta>
+            </li>
+          )}
           {animal.reproductor && (
             <li>
               <Etiqueta variante="principal">Reproductor</Etiqueta>
@@ -344,6 +424,15 @@ function PestanaDatos({ animal, estadoNavegacion, galeria }) {
     'Sin lote'
   )
 
+  // Datos de compra: solo en los comprados (con un guion si no se saben)
+  const compra =
+    animal.origen === 'comprada'
+      ? [
+          ['Compra', formatearFecha(animal.fecha_compra) || '—'],
+          ['Procedencia', animal.procedencia || '—'],
+        ]
+      : []
+
   const filas = [
     ['Lote', lote],
     ['Raza', animal.raza || '—'],
@@ -351,7 +440,9 @@ function PestanaDatos({ animal, estadoNavegacion, galeria }) {
       'Nacimiento',
       formatearNacimiento(animal.fecha_nacimiento, animal.precision_nacimiento),
     ],
-    ['Origen', TEXTOS_ORIGEN[animal.origen]],
+    // En un alta histórica el origen puede no saberse
+    ['Origen', TEXTOS_ORIGEN[animal.origen] ?? NO_CONSTA],
+    ...compra,
     ['Madre', progenitor(animal.madre)],
     ['Padre', progenitor(animal.padre)],
   ]
@@ -375,7 +466,73 @@ function PestanaDatos({ animal, estadoNavegacion, galeria }) {
           <p>{animal.notas}</p>
         </section>
       )}
+
+      {/* Al final, lejos de "Editar", para no pulsarlo sin querer */}
+      {animal.estado === 'activa' && (
+        <Boton
+          variante="peligro"
+          icono={CircleMinus}
+          to={`/rebano/${animal.id}/baja`}
+          state={estadoNavegacion}
+          bloque
+        >
+          Dar de baja
+        </Boton>
+      )}
     </div>
+  )
+}
+
+/*
+ * Bloque "De baja", bajo la tarjeta principal: los datos de la baja vigente
+ * (lista de definición, como la pestaña Datos), quién la registró y los
+ * botones para corregirla o anularla.
+ */
+function BloqueBaja({ animal, estadoNavegacion, alAnular }) {
+  const { baja } = animal
+  const filas = [
+    ['Motivo', TEXTOS_MOTIVO_BAJA[baja.motivo]],
+    ['Fecha', fechaDeBaja(baja)],
+    ...(baja.causa ? [['Causa', TEXTOS_CAUSA_MUERTE[baja.causa]]] : []),
+  ]
+
+  return (
+    <section className="ficha-baja" aria-labelledby="ficha-baja-titulo">
+      <h2 id="ficha-baja-titulo" className="ficha-baja__titulo">
+        De baja
+      </h2>
+
+      <dl className="ficha-datos__lista">
+        {filas.map(([nombre, valor]) => (
+          <div key={nombre} className="ficha-datos__fila">
+            <dt>{nombre}</dt>
+            <dd>{valor}</dd>
+          </div>
+        ))}
+      </dl>
+
+      {baja.detalle && <p className="ficha-baja__detalle">{baja.detalle}</p>}
+
+      {baja.creado_por && (
+        <p className="ficha-baja__autor">
+          Registrada por {baja.creado_por.nombre}
+        </p>
+      )}
+
+      <div className="ficha-baja__acciones">
+        <Boton
+          variante="secundario"
+          icono={Pencil}
+          to={`/rebano/${animal.id}/baja/editar`}
+          state={estadoNavegacion}
+        >
+          Corregir
+        </Boton>
+        <Boton variante="secundario" icono={Undo2} onClick={alAnular}>
+          Anular baja
+        </Boton>
+      </div>
+    </section>
   )
 }
 

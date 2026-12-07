@@ -7,6 +7,7 @@ import Almacen from './pantallas/Almacen.jsx'
 import EstadoConexion from './pantallas/EstadoConexion.jsx'
 import FichaAnimal from './pantallas/FichaAnimal.jsx'
 import FormularioAnimal from './pantallas/FormularioAnimal.jsx'
+import FormularioBaja from './pantallas/FormularioBaja.jsx'
 import FormularioLote from './pantallas/FormularioLote.jsx'
 import Inicio from './pantallas/Inicio.jsx'
 import ListaLotes from './pantallas/ListaLotes.jsx'
@@ -44,12 +45,18 @@ function App() {
           <Route index element={<Inicio />} />
           <Route path="rebano">
             <Route index element={<Rebano />} />
-            {/* "nuevo" y "sin-fotos" son rutas propias: React Router las
-                prefiere a ":id" */}
+            {/* "nuevo", "sin-fotos" y "baja" son rutas propias: React
+                Router las prefiere a ":id" */}
             <Route path="nuevo" element={<FormularioAnimal />} />
             <Route path="sin-fotos" element={<RecorridoSinFotos />} />
+            <Route path="baja" element={<FormularioBaja />} />
             <Route path=":id" element={<FichaAnimal />} />
             <Route path=":id/editar" element={<FormularioAnimal />} />
+            <Route path=":id/baja" element={<FormularioBaja />} />
+            <Route
+              path=":id/baja/editar"
+              element={<FormularioBaja correccion />}
+            />
             {/* Pestaña Lotes. "lotes" es una ruta propia y gana a ":id" */}
             <Route path="lotes">
               <Route index element={<ListaLotes />} />

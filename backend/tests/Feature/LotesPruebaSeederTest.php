@@ -8,6 +8,7 @@ use App\Models\Animal;
 use App\Models\Lote;
 use App\Models\MovimientoLote;
 use App\Models\User;
+use App\Servicios\Bajas;
 use App\Servicios\CambiosLote;
 use Database\Seeders\CensoPruebaSeeder;
 use Database\Seeders\DatabaseSeeder;
@@ -24,7 +25,7 @@ class LotesPruebaSeederTest extends TestCase
     /** Animal del rebaño de prueba por su número (1 a 30). */
     private function animalDePrueba(int $numero): Animal
     {
-        return Animal::where('codigo_oficial', CensoPruebaSeeder::codigo($numero))->sole();
+        return Animal::findOrFail(CensoPruebaSeeder::id($numero));
     }
 
     private function loteDePrueba(string $clave): ?Lote
@@ -119,6 +120,18 @@ class LotesPruebaSeederTest extends TestCase
         $this->assertNull($animal->fresh()->lote_id);
     }
 
+    public function test_localiza_los_animales_por_su_uuid_aunque_cambie_el_crotal(): void
+    {
+        $this->seed(CensoPruebaSeeder::class);
+
+        // A mano, antes de crear los lotes: se cambia el crotal del animal 20.
+        Animal::whereKey(CensoPruebaSeeder::id(20))->update(['codigo_oficial' => 'ES000000000777']);
+
+        $this->seed(LotesPruebaSeeder::class);
+
+        $this->assertSame($this->loteDePrueba('a')->id, $this->animalDePrueba(20)->lote_id);
+    }
+
     // --- No toca lo que no es suyo -----------------------------------------
 
     public function test_no_modifica_un_lote_de_prueba_que_ya_existe(): void
@@ -181,7 +194,11 @@ class LotesPruebaSeederTest extends TestCase
         app(CambiosLote::class)->mover([$enOtroLote->id], $propio, null, (string) Str::uuid());
 
         $deBaja = $this->animalDePrueba(21);
-        Animal::whereKey($deBaja->id)->update(['estado' => EstadoAnimal::Baja]);
+        app(Bajas::class)->darDeBaja($deBaja, [
+            'motivo' => 'venta',
+            'fecha' => today()->toDateString(),
+            'precision_fecha' => 'exacta',
+        ], null);
 
         $this->seed(LotesPruebaSeeder::class);
 

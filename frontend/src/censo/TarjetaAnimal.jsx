@@ -4,7 +4,7 @@ import Etiqueta from '../componentes/Etiqueta.jsx'
 import Tarjeta from '../componentes/Tarjeta.jsx'
 import { formatearCrotal } from '../utilidades/crotal.js'
 import { calcularEdad } from '../utilidades/fechas.js'
-import { TEXTOS_SEXO } from '../utilidades/textosAnimal.js'
+import { TEXTOS_MOTIVO_BAJA, TEXTOS_SEXO } from '../utilidades/textosAnimal.js'
 import { textoFotosPendientes } from './fotosPendientes.js'
 import './TarjetaAnimal.css'
 
@@ -65,7 +65,7 @@ function TarjetaAnimal({ animal, estadoNavegacion, nombreLote, casilla }) {
         )}
         {animal.estado === 'baja' && (
           <Etiqueta pequena variante="aviso">
-            Baja
+            {textoBaja(animal.baja)}
           </Etiqueta>
         )}
         {fotosPendientes && (
@@ -120,6 +120,15 @@ function TarjetaAnimal({ animal, estadoNavegacion, nombreLote, casilla }) {
       {contenido}
     </Tarjeta>
   )
+}
+
+/*
+ * Etiqueta de baja con su motivo en minúscula ("Baja: venta"). Si el censo
+ * aún no trae la baja (datos guardados antes de este cambio), solo "Baja".
+ */
+function textoBaja(baja) {
+  const motivo = TEXTOS_MOTIVO_BAJA[baja?.motivo]
+  return motivo ? `Baja: ${motivo.toLowerCase()}` : 'Baja'
 }
 
 export default TarjetaAnimal

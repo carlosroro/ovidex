@@ -172,3 +172,33 @@
   font-size: 0.8125rem;
   color: var(--color-texto-atenuado);
 }
+
+/* Bloque "De baja": recuadro con el tono de aviso, bajo la tarjeta */
+.ficha-baja {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px var(--espacio-4);
+  background: var(--color-superficie);
+  border: 1px solid var(--color-aviso-borde);
+  border-radius: var(--radio-tarjeta);
+}
+.ficha-baja__titulo {
+  font-family: var(--fuente-texto);
+  font-size: 0.9375rem;
+  color: var(--color-aviso-texto);
+}
+.ficha-baja__detalle {
+  font-size: 0.9375rem;
+  color: var(--color-texto-secundario);
+  white-space: pre-line;
+}
+.ficha-baja__autor {
+  font-size: 0.8125rem;
+  color: var(--color-texto-atenuado);
+}
+.ficha-baja__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

@@ -32,7 +32,7 @@ class MovimientoLoteController extends Controller
 
         $movidos = $cambios->mover($datos['animales'], $destino, $request->user(), $datos['operacion_id']);
 
-        $animales = Animal::withExists(Animal::indicadoresFotos())
+        $animales = Animal::consultaDeListado()
             ->whereKey($datos['animales'])
             ->orderBy('codigo_oficial')
             ->get();

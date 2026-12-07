@@ -2,7 +2,6 @@
 
 namespace App\Exceptions;
 
-use Illuminate\Http\JsonResponse;
 use RuntimeException;
 
 /**
@@ -14,16 +13,16 @@ use RuntimeException;
  * CambiosLote lo vuelve a comprobar con las filas bloqueadas, por si otra
  * persona ha cambiado algo justo entre la validación y el guardado.
  *
- * Laravel llama a render() cuando esta excepción llega sin capturar hasta el
- * final de la petición: la API responde 422 con el mismo formato que un error
- * de validación ({ message, errors: { campo: [mensaje] } }), para que el
- * frontend lo muestre igual.
+ * Se convierte en una respuesta 422 con el formato de un error de validación
+ * (ver RespondeComoErrorDeValidacion).
  *
  * Se crea con los métodos estáticos (loteArchivado(), animalDeBaja()…), que
  * fijan el mensaje y el campo al que corresponde.
  */
 class CambioLoteNoPermitido extends RuntimeException
 {
+    use RespondeComoErrorDeValidacion;
+
     /**
      * @param  string|null  $campo  campo de la petición al que corresponde el
      *                              error, o null si es un error general
@@ -51,25 +50,5 @@ class CambioLoteNoPermitido extends RuntimeException
     public static function loteConAnimales(): self
     {
         return new self('No se puede archivar un lote con animales activos.', null);
-    }
-
-    /**
-     * Es un error de uso, no un fallo: true le dice a Laravel que ya está
-     * "registrada" y no la escribe en el log.
-     */
-    public function report(): bool
-    {
-        return true;
-    }
-
-    public function render(): JsonResponse
-    {
-        $cuerpo = ['message' => $this->getMessage()];
-
-        if ($this->campo !== null) {
-            $cuerpo['errors'] = [$this->campo => [$this->getMessage()]];
-        }
-
-        return response()->json($cuerpo, 422);
     }
 }

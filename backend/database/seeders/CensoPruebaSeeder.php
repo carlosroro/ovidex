@@ -8,6 +8,7 @@ use App\Enums\Sexo;
 use App\Enums\TipoElectronico;
 use App\Models\Animal;
 use App\Models\User;
+use App\Utilidades\FechaAproximada;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 
@@ -21,7 +22,13 @@ use Illuminate\Support\Carbon;
  *
  * Los datos son fijos (no aleatorios) para que el rebaño de prueba sea siempre
  * el mismo. Las fechas se calculan desde hoy para que las edades tengan sentido.
- * Si un crotal ya existe, no se vuelve a crear: se puede ejecutar varias veces.
+ *
+ * Se puede ejecutar varias veces y no toca nada que no haya creado él:
+ * - Cada animal tiene un UUID fijo derivado de su número (ver id()). Si ya
+ *   existe un animal con ese UUID, no se modifica (aunque se le haya cambiado
+ *   el crotal a mano: así no se duplica).
+ * - Si no existe, pero OTRO animal ya usa su crotal, se salta (en lugar de
+ *   fallar por el crotal repetido).
  */
 class CensoPruebaSeeder extends Seeder
 {
@@ -33,20 +40,29 @@ class CensoPruebaSeeder extends Seeder
         $autor = User::where('usuario', UsuariosPruebaSeeder::USUARIOS[0]['usuario'])->first();
 
         foreach ($this->animales() as $numero => $datos) {
+            $id = self::id($numero);
             $codigo = self::codigo($numero);
 
-            if (Animal::where('codigo_oficial', $codigo)->exists()) {
+            if (Animal::whereKey($id)->exists()) {
                 continue;
             }
 
-            // Madre y padre se indican por su número; aquí se buscan sus UUID.
-            // Siempre tienen un número menor, así que ya están creados.
-            $madreId = isset($datos['madre']) ? $this->idDe($datos['madre']) : null;
-            $padreId = isset($datos['padre']) ? $this->idDe($datos['padre']) : null;
+            if (Animal::where('codigo_oficial', $codigo)->exists()) {
+                $this->command?->warn("Ya existe otro animal con el crotal {$codigo}: no se crea el de prueba.");
+
+                continue;
+            }
+
+            // Madre y padre se indican por su número. Siempre tienen un número
+            // menor, así que ya se han creado (salvo si se han saltado).
+            $madreId = isset($datos['madre']) ? $this->idSiExiste($datos['madre']) : null;
+            $padreId = isset($datos['padre']) ? $this->idSiExiste($datos['padre']) : null;
 
             [$fecha, $precision] = $datos['nacimiento'];
+            $comprada = $datos['origen'] === Origen::Comprada;
 
             $animal = new Animal([
+                'id' => $id,
                 'codigo_oficial' => $codigo,
                 'tipo_electronico' => $datos['tipo'],
                 'nombre_o_numero' => $datos['nombre'] ?? null,
@@ -56,6 +72,8 @@ class CensoPruebaSeeder extends Seeder
                 'fecha_nacimiento' => $fecha,
                 'precision_nacimiento' => $precision,
                 'origen' => $datos['origen'],
+                'fecha_compra' => $comprada ? self::fechaCompra($fecha, $precision) : null,
+                'procedencia' => $comprada ? 'Procedencia de prueba' : null,
                 'madre_id' => $madreId,
                 'padre_id' => $padreId,
                 'notas' => $datos['notas'] ?? null,
@@ -76,9 +94,35 @@ class CensoPruebaSeeder extends Seeder
         return 'ES'.str_pad((string) $numero, 12, '0', STR_PAD_LEFT);
     }
 
-    private function idDe(int $numero): ?string
+    /**
+     * UUID fijo de prueba a partir de su número:
+     * 7 → "00000000-0000-4000-8000-000000000007".
+     */
+    public static function id(int $numero): string
     {
-        return Animal::where('codigo_oficial', self::codigo($numero))->value('id');
+        return '00000000-0000-4000-8000-'.str_pad((string) $numero, 12, '0', STR_PAD_LEFT);
+    }
+
+    private function idSiExiste(int $numero): ?string
+    {
+        $id = self::id($numero);
+
+        return Animal::whereKey($id)->exists() ? $id : null;
+    }
+
+    /**
+     * Fecha de compra inventada: tres meses después del final del periodo de
+     * nacimiento (así nunca es anterior al nacimiento), sin pasar de hoy. Si
+     * no se sabe cuándo nació, hace seis meses.
+     */
+    private static function fechaCompra(?string $nacimiento, PrecisionFecha $precision): string
+    {
+        $periodo = FechaAproximada::desde($nacimiento, $precision);
+        if ($periodo === null) {
+            return Carbon::today()->subMonths(6)->toDateString();
+        }
+
+        return $periodo->fin()->addMonths(3)->min(Carbon::today())->toDateString();
     }
 
     /**

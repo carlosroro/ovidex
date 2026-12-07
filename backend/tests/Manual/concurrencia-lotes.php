@@ -12,11 +12,13 @@
  * - Espera a ver en MariaDB que la persona 2 está esperando el bloqueo, y
  *   entonces termina la transacción de la persona 1.
  * - Lo que importa es el resultado final: el lote nunca puede quedar archivado
- *   con un animal activo.
+ *   con un animal activo. En los escenarios 3 y 4 (crear y editar un animal
+ *   por la API), además, la persona 2 debe recibir un 422 con su mensaje y no
+ *   un error de la base de datos.
  *
  * Usa la conexión configurada en .env (no lleva credenciales escritas). Crea
- * un usuario, un lote y un animal de prueba y, al final (también si algo
- * falla), borra SOLO eso.
+ * un usuario, un lote y un animal de prueba (y un segundo animal si el
+ * escenario 3 falla) y, al final (también si algo falla), borra SOLO eso.
  */
 
 use App\Models\Animal;
@@ -49,6 +51,13 @@ $usuario = User::factory()->create(['nombre' => 'Prueba concurrencia', 'usuario'
 $lote = Lote::factory()->create(['nombre' => "Lote prueba concurrencia $sufijo"]);
 $animal = Animal::factory()->create();
 
+// Animal que la persona 2 intenta crear en el escenario 3 (solo se guarda si
+// algo va mal). Código de prueba que no coincide con ninguno existente.
+$nuevoId = (string) Str::uuid();
+do {
+    $nuevoCodigo = 'ES00009'.random_int(1_000_000, 9_999_999);
+} while (Animal::where('codigo_oficial', $nuevoCodigo)->exists());
+
 // --- Ayudas -----------------------------------------------------------------
 
 /*
@@ -56,12 +65,14 @@ $animal = Animal::factory()->create();
  * El comando se pasa como lista (sin pasar por la consola), así que no hay
  * que preocuparse por comillas ni espacios.
  */
-$lanzar = function (string $accion) use ($lote, $usuario, $animal) {
+$lanzar = function (string $accion) use ($lote, $usuario, $animal, $nuevoId, $nuevoCodigo) {
     $entorno = array_merge(getenv(), [
         'PRUEBA_ACCION' => $accion,
         'PRUEBA_LOTE' => $lote->id,
         'PRUEBA_USUARIO' => $usuario->id,
         'PRUEBA_ANIMAL' => $animal->id,
+        'PRUEBA_NUEVO' => $nuevoId,
+        'PRUEBA_CODIGO' => $nuevoCodigo,
     ]);
     $script = str_replace('\\', '/', __DIR__).'/concurrencia-lotes-hijo.php';
     $proceso = proc_open(
@@ -113,6 +124,20 @@ $resultadoFinal = function () use ($lote): string {
     return "lote {$lote->estado->value} con $activos animal(es) activo(s) → ".($mal ? 'FALLO' : 'OK');
 };
 
+// Escenarios 3 y 4 (API): además del lote, la persona debe recibir una
+// respuesta clara (422 con su mensaje), nunca un error de la base de datos.
+$respuestaLimpia = fn (string $resultado): string => str_contains($resultado, 'RESULTADO: error')
+    || str_contains($resultado, 'sin resultado') ? 'NO → FALLO' : 'sí → OK';
+
+// Escenarios 3 y 4: la persona 1 archiva el lote con el servicio de verdad,
+// dentro de una transacción que se deja abierta (sus bloqueos siguen puestos
+// hasta que termina la de fuera). Antes, el lote se deja activo y vacío.
+$empezarArchivado = function () use ($lote, $usuario): void {
+    Lote::whereKey($lote->id)->update(['estado' => 'activo']);
+    DB::beginTransaction();
+    app(CambiosLote::class)->archivar($lote->fresh(), $usuario);
+};
+
 // --- Comprobación -----------------------------------------------------------
 
 echo 'Motor: '.DB::getDriverName().PHP_EOL;
@@ -145,15 +170,43 @@ try {
 
     echo '   Persona 2 al mover: '.$terminar($proceso, $tuberias).PHP_EOL;
     echo '   Final: '.$resultadoFinal().PHP_EOL;
+
+    // Escenario 3: persona 1 ARCHIVA el lote; persona 2 CREA un animal en
+    // ese lote (alta por la API).
+    $empezarArchivado();
+
+    [$proceso, $tuberias] = $lanzar('crear');
+    echo '3. Persona 2 esperando el bloqueo del lote: '.($esperandoBloqueo() ? 'sí' : 'NO').PHP_EOL;
+    DB::commit();
+
+    $resultado = $terminar($proceso, $tuberias);
+    echo '   Persona 2 al crear: '.$resultado.PHP_EOL;
+    echo '   Respuesta clara: '.$respuestaLimpia($resultado).PHP_EOL;
+    echo '   Final: '.$resultadoFinal().PHP_EOL;
+
+    // Escenario 4: persona 1 ARCHIVA el lote; persona 2 EDITA un animal sin
+    // lote para ponerlo en ese lote (edición por la API).
+    $empezarArchivado();
+
+    [$proceso, $tuberias] = $lanzar('editar');
+    echo '4. Persona 2 esperando el bloqueo del lote: '.($esperandoBloqueo() ? 'sí' : 'NO').PHP_EOL;
+    DB::commit();
+
+    $resultado = $terminar($proceso, $tuberias);
+    echo '   Persona 2 al editar: '.$resultado.PHP_EOL;
+    echo '   Respuesta clara: '.$respuestaLimpia($resultado).PHP_EOL;
+    echo '   Final: '.$resultadoFinal().PHP_EOL;
 } finally {
     while (DB::transactionLevel() > 0) {
         DB::rollBack();
     }
 
-    // Limpieza: solo lo creado aquí, en el orden que permiten las claves.
-    $borrados = MovimientoLote::where('animal_id', $animal->id)->delete();
-    $animal->delete();
+    // Limpieza: solo lo creado aquí, en el orden que permiten las claves. El
+    // animal del escenario 3 solo existe si la persona 2 llegó a crearlo.
+    $ids = [$animal->id, $nuevoId];
+    $borrados = MovimientoLote::whereIn('animal_id', $ids)->delete();
+    $animales = Animal::whereKey($ids)->delete();
     $lote->delete();
     $usuario->delete();
-    echo "Limpieza: $borrados movimiento(s), 1 animal, 1 lote y 1 usuario de prueba borrados".PHP_EOL;
+    echo "Limpieza: $borrados movimiento(s), $animales animal(es), 1 lote y 1 usuario de prueba borrados".PHP_EOL;
 }

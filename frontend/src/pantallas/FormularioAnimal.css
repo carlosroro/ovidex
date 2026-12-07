@@ -40,30 +40,6 @@
   color: var(--color-error-texto);
 }
 
-.formulario-animal__fecha {
-  display: flex;
-  flex-direction: column;
-  gap: var(--espacio-3);
-}
-
-.formulario-animal__mes-anio-bloque {
-  display: flex;
-  flex-direction: column;
-  gap: var(--espacio-2);
-}
-
-/* Mes y año, uno al lado del otro */
-.formulario-animal__mes-anio {
-  display: grid;
-  grid-template-columns: 3fr 2fr;
-  gap: var(--espacio-3);
-  align-items: start;
-}
-
-.formulario-animal__selector {
-  cursor: pointer;
-}
-
 .formulario-animal__acciones {
   display: flex;
   flex-direction: column;
@@ -78,4 +54,18 @@
 /* El icono del error no se encoge aunque el mensaje ocupe varias líneas */
 .formulario-animal__error svg {
   flex-shrink: 0;
+}
+
+/* Sección Baja del alta histórica: separada del resto con una línea */
+.formulario-animal__baja {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-4);
+  padding-top: var(--espacio-4);
+  border-top: 1px solid var(--color-borde-tarjeta);
+}
+
+.formulario-animal__seccion {
+  font-size: 1.125rem;
+  font-weight: 700;
 }

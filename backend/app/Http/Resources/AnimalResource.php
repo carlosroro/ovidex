@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Models\Animal;
+use App\Models\Baja;
 use App\Models\Lote;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -14,6 +15,8 @@ use Illuminate\Http\Resources\Json\JsonResource;
  *   { data: [ … ] } para la lista.
  * - Los nombres de los campos son los mismos que acepta la API al crear y
  *   editar, para que el formulario pueda reutilizarlos tal cual.
+ * - baja (la vigente, o null) aparece en la lista y en la ficha; en la
+ *   ficha lleva además quién la registró.
  * - madre, padre, lote, creado_por, modificado_por y fotos solo aparecen si
  *   el controlador los ha cargado (whenLoaded): en la ficha sí, en la lista
  *   no. En la lista va solo lote_id; el frontend saca el nombre de su lista
@@ -32,14 +35,17 @@ class AnimalResource extends JsonResource
         return [
             'id' => $this->id,
             'codigo_oficial' => $this->codigo_oficial,
-            'tipo_electronico' => $this->tipo_electronico->value,
+            // null: no se sabe (solo en animales de baja, como las altas históricas).
+            'tipo_electronico' => $this->tipo_electronico?->value,
             'nombre_o_numero' => $this->nombre_o_numero,
             'sexo' => $this->sexo->value,
             'reproductor' => $this->reproductor,
             'raza' => $this->raza,
             'fecha_nacimiento' => $this->fecha_nacimiento?->toDateString(),
             'precision_nacimiento' => $this->precision_nacimiento->value,
-            'origen' => $this->origen->value,
+            'origen' => $this->origen?->value,
+            'fecha_compra' => $this->fecha_compra?->toDateString(),
+            'procedencia' => $this->procedencia,
             'estado' => $this->estado->value,
             'notas' => $this->notas,
             'madre_id' => $this->madre_id,
@@ -53,6 +59,9 @@ class AnimalResource extends JsonResource
                 'nombre' => $lote->nombre,
                 'estado' => $lote->estado->value,
             ]),
+            // Baja vigente (null si está activo). En el listado, sus datos
+            // propios; en la ficha, además quién la registró.
+            'baja' => $this->whenLoaded('bajaVigente', fn (?Baja $baja) => $baja === null ? null : new BajaResource($baja)),
             'creado_por' => $this->whenLoaded('creador', fn () => $this->creador?->only('id', 'nombre')),
             'modificado_por' => $this->whenLoaded('modificador', fn () => $this->modificador?->only('id', 'nombre')),
             // Indicadores de fotos (withExists/loadExists). La base de datos

@@ -9,6 +9,7 @@ use App\Http\Resources\AnimalResource;
 use App\Models\Animal;
 use App\Models\Lote;
 use App\Servicios\AlmacenFotos;
+use App\Servicios\Bajas;
 use App\Servicios\CambiosLote;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\JsonResponse;
@@ -32,7 +33,7 @@ class AnimalController extends Controller
     public function index(): AnonymousResourceCollection
     {
         return AnimalResource::collection(
-            Animal::withExists(Animal::indicadoresFotos())->orderBy('codigo_oficial')->get()
+            Animal::consultaDeListado()->orderBy('codigo_oficial')->get()
         );
     }
 
@@ -43,7 +44,7 @@ class AnimalController extends Controller
      */
     public function show(Animal $animal): AnimalResource
     {
-        return new AnimalResource($this->conDetalle($animal));
+        return new AnimalResource($animal->cargarParaFicha());
     }
 
     /**
@@ -53,27 +54,49 @@ class AnimalController extends Controller
      * CambiosLote (que guarda el movimiento en el historial), dentro de la
      * misma transacción: si algo falla, no queda ni el animal ni el
      * movimiento.
+     *
+     * Alta histórica (si llega el objeto "baja"): el animal se guarda ya de
+     * baja junto con su baja, con el servicio Bajas, que es el único que
+     * cambia el estado. O se guardan los dos o ninguno.
      */
-    public function store(GuardarAnimalRequest $request, CambiosLote $cambios): JsonResponse
+    public function store(GuardarAnimalRequest $request, CambiosLote $cambios, Bajas $bajas): JsonResponse
     {
-        $animal = DB::transaction(function () use ($request, $cambios) {
+        $datosBaja = $request->datosBaja();
+        // Un animal nuevo no tiene lote: cambia si la petición trae uno (en
+        // el alta histórica, la validación ya ha rechazado el lote).
+        $cambiaLote = $this->cambiaLote($request, null);
+
+        $animal = DB::transaction(function () use ($request, $cambios, $bajas, $datosBaja, $cambiaLote) {
+            // Lo primero, antes de cualquier otra consulta (ver bloquearDestino()).
+            $destino = $cambiaLote ? $this->bloquearDestino($request) : null;
+
             // validated() solo trae los campos de las reglas: aunque el
             // cliente envíe "estado" o "creado_por", no llegan aquí. El lote
-            // se quita: solo lo cambia el servicio.
-            $animal = new Animal(Arr::except($request->validated(), 'lote_id'));
+            // se quita (solo lo cambia CambiosLote) y la baja también (se
+            // guarda aparte, en su tabla).
+            $animal = new Animal(Arr::except($request->validated(), ['lote_id', 'baja']));
 
             // Esto no se acepta del cliente: se fija aquí.
-            $animal->estado = EstadoAnimal::Activa;
             $animal->creado_por = $request->user()->id;
             $animal->modificado_por = $request->user()->id;
+
+            if ($datosBaja !== null) {
+                $bajas->registrarHistorica($animal, $datosBaja, $request->user());
+
+                return $animal;
+            }
+
+            $animal->estado = EstadoAnimal::Activa;
             $animal->save();
 
-            $this->aplicarLote($request, $animal, $cambios);
+            if ($cambiaLote) {
+                $this->moverAlLote($request, $animal, $destino, $cambios);
+            }
 
             return $animal;
         });
 
-        return (new AnimalResource($this->conDetalle($animal)))
+        return (new AnimalResource($animal->cargarParaFicha()))
             ->response()
             ->setStatusCode(201);
     }
@@ -97,8 +120,13 @@ class AnimalController extends Controller
         CambiosLote $cambios,
     ): AnimalResource {
         $carpetaAntes = $animal->carpetaFotos();
+        $cambiaLote = $this->cambiaLote($request, $animal->lote_id);
 
-        DB::transaction(function () use ($request, $animal, $almacen, $cambios, $carpetaAntes) {
+        DB::transaction(function () use ($request, $animal, $almacen, $cambios, $carpetaAntes, $cambiaLote) {
+            // Lo primero, antes de guardar el animal (que bloquea su fila):
+            // el orden es siempre lote → animal, como en CambiosLote.
+            $destino = $cambiaLote ? $this->bloquearDestino($request) : null;
+
             $animal->fill(Arr::except($request->validated(), 'lote_id'));
             $animal->modificado_por = $request->user()->id;
             $animal->save();
@@ -107,56 +135,60 @@ class AnimalController extends Controller
                 $almacen->renombrarCarpeta($carpetaAntes, $animal->carpetaFotos());
             }
 
-            $this->aplicarLote($request, $animal, $cambios);
+            if ($cambiaLote) {
+                $this->moverAlLote($request, $animal, $destino, $cambios);
+            }
         });
 
-        return new AnimalResource($this->conDetalle($animal));
+        return new AnimalResource($animal->cargarParaFicha());
     }
 
     /**
-     * Si la petición trae el campo lote_id y es distinto del lote actual,
-     * mueve el animal con el servicio (que guarda el movimiento con un
-     * identificador de operación propio). Si el campo no viene, el animal
-     * conserva su lote.
+     * ¿Hay que cambiar el lote? Solo si la petición trae el campo lote_id y
+     * es distinto del lote actual. Si el campo no viene, el animal conserva
+     * su lote.
+     *
+     * Se decide ANTES de abrir la transacción: CambiosLote vuelve a leer y
+     * bloquear el animal, así que si otra persona lo ha movido entretanto,
+     * el servicio lo tiene en cuenta.
      */
-    private function aplicarLote(FormRequest $request, Animal $animal, CambiosLote $cambios): void
+    private function cambiaLote(FormRequest $request, ?string $loteActual): bool
     {
-        if (! $request->has('lote_id')) {
-            return;
-        }
+        return $request->has('lote_id') && $request->validated('lote_id') !== $loteActual;
+    }
 
+    /**
+     * Bloquea el lote de destino (null si el animal sale de su lote). Debe
+     * ser lo PRIMERO de la transacción, por dos motivos:
+     *
+     * - El orden de los bloqueos: siempre el lote antes que el animal, como
+     *   en CambiosLote. Si no, dos operaciones a la vez podrían quedarse
+     *   esperando la una a la otra (un "deadlock").
+     * - En MariaDB, la primera lectura normal de una transacción fija lo que
+     *   esa transacción ve. Si se leyera el lote sin bloquearlo y otra
+     *   persona lo archivara antes de bloquearlo, MariaDB respondería con el
+     *   error 1020 (un error 500) en lugar de dejar que CambiosLote lo vea
+     *   archivado y responda con un 422 claro.
+     *
+     * Aquí no se comprueba si el lote está activo: lo hace CambiosLote.
+     */
+    private function bloquearDestino(FormRequest $request): ?Lote
+    {
         $loteId = $request->validated('lote_id');
 
-        if ($loteId === $animal->lote_id) {
-            return;
-        }
+        return $loteId === null ? null : Lote::whereKey($loteId)->lockForUpdate()->firstOrFail();
+    }
 
-        $destino = $loteId === null ? null : Lote::findOrFail($loteId);
+    /**
+     * Mueve el animal con el servicio, que guarda el movimiento con un
+     * identificador de operación propio y comprueba las reglas.
+     */
+    private function moverAlLote(FormRequest $request, Animal $animal, ?Lote $destino, CambiosLote $cambios): void
+    {
         $cambios->mover([$animal->id], $destino, $request->user(), (string) Str::uuid());
 
         // El servicio cambia la base de datos, no este objeto: se vuelve a
         // leer para que la respuesta lleve el lote nuevo.
         $animal->refresh();
-    }
-
-    /**
-     * Carga lo que muestra la ficha: madre, padre, usuarios de auditoría,
-     * indicadores de fotos y todas sus fotos (con su autor), de la más
-     * reciente a la más antigua según cuándo se hicieron.
-     */
-    private function conDetalle(Animal $animal): Animal
-    {
-        return $animal
-            ->load([
-                'madre',
-                'padre',
-                'lote',
-                'creador',
-                'modificador',
-                'fotos' => fn ($consulta) => $consulta->with('creador')
-                    ->orderByDesc('tomada_el')
-                    ->orderByDesc('created_at'),
-            ])
-            ->loadExists(Animal::indicadoresFotos());
     }
 }

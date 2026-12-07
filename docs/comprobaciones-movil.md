@@ -28,3 +28,15 @@ Cambio de OpenSpec `fotos-animales` (archivado). Desde el PC se comprobó con fo
 - [ ] **Uso con el dedo**: tamaño de los botones, deslizar entre fotos en el visor, menús inferiores y la cola de subidas con varias fotos.
 - [ ] **Sesión desde la red local**: las fotos y las miniaturas (`<img src="/api/fotos/…">`) se cargan con la sesión del móvil a través de la red local (riesgo de Sanctum con la cabecera `Referer`, descrito en los riesgos de ese diseño).
 - [ ] **Recorrido "Ovejas sin fotos"** completo, hecho sobre el terreno.
+
+## Altas y bajas
+
+Cambio de OpenSpec `altas-bajas`. Desde el PC se probó con el modo dispositivo de Chrome, en modo claro y oscuro.
+
+- [ ] **Selectores de fecha del sistema**: la fecha de baja y la fecha de compra abren el calendario propio del móvil, no dejan elegir un día posterior a hoy y se leen bien en modo claro y oscuro. El desplegable del mes (fechas de "Mes y año") abre el selector del sistema.
+- [ ] **Teclado numérico**: el buscador del campo Animal de la pantalla de baja y los campos de año (nacimiento y fecha de baja) abren el teclado numérico.
+- [ ] **Sin zoom al enfocar**: en iPhone, al tocar los campos de fecha, de año, de detalle o de procedencia la página no se amplía.
+- [ ] **Teclado virtual**: en la pantalla de baja y en el alta histórica (el formulario más largo), el teclado no tapa el campo en el que se escribe, y los botones "Dar de baja" o "Guardar" se alcanzan sin cerrar el teclado de forma rara.
+- [ ] **Uso con el dedo**: el botón rojo "Dar de baja" del final de la ficha no se pulsa sin querer al desplazarse, las siete causas de muerte se eligen sin tocar la de al lado, y los botones "Corregir" y "Anular baja" del bloque "De baja" tienen tamaño suficiente.
+- [ ] **Zona de la barra de gestos**: los botones del final del formulario de baja y del alta histórica no quedan tapados por la barra inferior ni por la barra de gestos.
+- [ ] **Botón o gesto atrás del sistema** (Android): con el diálogo "¿Anular la baja?" abierto, el gesto atrás lo cierra sin anular; tras dar de baja o anular, atrás no vuelve al formulario ya enviado; tras abrir "Baja" desde el menú "Registrar", atrás vuelve a la pantalla anterior.

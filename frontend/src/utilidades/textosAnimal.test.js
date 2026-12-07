@@ -1,9 +1,53 @@
 import { describe, expect, it } from 'vitest'
 import {
+  fechaDeBaja,
+  TEXTOS_CAUSA_MUERTE,
+  TEXTOS_MOTIVO_BAJA,
   textoEnlaceAnimal,
   tipoDeAnimal,
   tituloAnimal,
 } from './textosAnimal.js'
+
+describe('textos de las bajas', () => {
+  it('un texto para cada motivo de la API', () => {
+    expect(TEXTOS_MOTIVO_BAJA).toEqual({
+      venta: 'Venta',
+      muerte: 'Muerte',
+      sacrificio: 'Sacrificio',
+    })
+  })
+
+  it('un texto para cada causa de muerte de la API, en su orden', () => {
+    expect(Object.keys(TEXTOS_CAUSA_MUERTE)).toEqual([
+      'enfermedad',
+      'parto',
+      'accidente',
+      'ataque_animales',
+      'vejez',
+      'desconocida',
+      'otra',
+    ])
+    expect(Object.values(TEXTOS_CAUSA_MUERTE)).toEqual([
+      'Enfermedad',
+      'Problemas en el parto',
+      'Accidente',
+      'Ataque de animales',
+      'Vejez',
+      'Desconocida',
+      'Otra',
+    ])
+  })
+})
+
+describe('fechaDeBaja', () => {
+  it.each([
+    ['2026-12-03', 'exacta', '03/12/2026'],
+    ['2019-05-01', 'mes', '05/2019 (aprox.)'],
+    ['2019-01-01', 'anio', '2019 (aprox.)'],
+  ])('%s con precisión %s → "%s"', (fecha, precision, esperado) => {
+    expect(fechaDeBaja({ fecha, precision_fecha: precision })).toBe(esperado)
+  })
+})
 
 describe('tipoDeAnimal', () => {
   it.each([

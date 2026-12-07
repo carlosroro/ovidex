@@ -89,11 +89,16 @@ class AnimalCrearTest extends TestCase
             'tipo_electronico' => 'ninguno',
             'sexo' => 'hembra',
             'precision_nacimiento' => 'desconocida',
-            'origen' => 'comprada',
+            // Con "comprada" haría falta además la fecha de compra.
+            'origen' => 'nacida',
         ];
 
         $this->postJson('/api/animales', $datos)
             ->assertCreated()
+            ->assertJsonPath('data.estado', 'activa')
+            ->assertJsonPath('data.baja', null)
+            ->assertJsonPath('data.fecha_compra', null)
+            ->assertJsonPath('data.procedencia', null)
             ->assertJsonPath('data.nombre_o_numero', null)
             ->assertJsonPath('data.raza', null)
             ->assertJsonPath('data.fecha_nacimiento', null)

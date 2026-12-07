@@ -22,6 +22,8 @@ class DatabaseSeeder extends Seeder
             $this->call(CensoPruebaSeeder::class);
             // Después del censo: reparte sus animales en los lotes de prueba.
             $this->call(LotesPruebaSeeder::class);
+            // Al final: algunas bajas lo son de animales que están en un lote.
+            $this->call(BajasPruebaSeeder::class);
         }
     }
 }

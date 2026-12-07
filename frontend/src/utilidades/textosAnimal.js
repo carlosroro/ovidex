@@ -1,4 +1,5 @@
 import { formatearCrotal, ultimosDigitos } from './crotal.js'
+import { formatearFechaConPrecision } from './fechas.js'
 
 /*
  * Textos que se muestran en pantalla para cada valor que guarda la API.
@@ -25,6 +26,39 @@ export const TEXTOS_ORIGEN = {
 export const TEXTOS_ESTADO = {
   activa: 'Activa',
   baja: 'Baja',
+}
+
+export const TEXTOS_MOTIVO_BAJA = {
+  venta: 'Venta',
+  muerte: 'Muerte',
+  sacrificio: 'Sacrificio',
+}
+
+export const TEXTOS_CAUSA_MUERTE = {
+  enfermedad: 'Enfermedad',
+  parto: 'Problemas en el parto',
+  accidente: 'Accidente',
+  ataque_animales: 'Ataque de animales',
+  vejez: 'Vejez',
+  desconocida: 'Desconocida',
+  otra: 'Otra',
+}
+
+/*
+ * Datos que pueden faltar en los animales de baja (por ejemplo, ovejas
+ * antiguas rellenadas de memoria):
+ * - NO_SE_SABE: la opción de los formularios para dejarlos vacíos.
+ * - NO_CONSTA: lo que muestra la ficha cuando falta el dato.
+ */
+export const NO_SE_SABE = 'No se sabe'
+export const NO_CONSTA = 'No consta'
+
+/*
+ * Fecha de una baja según su precisión: "15/09/2023", "05/2019 (aprox.)" o
+ * "2019 (aprox.)". Una baja siempre tiene fecha (nunca es desconocida).
+ */
+export function fechaDeBaja(baja) {
+  return formatearFechaConPrecision(baja.fecha, baja.precision_fecha)
 }
 
 /*

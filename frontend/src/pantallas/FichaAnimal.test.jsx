@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { obtenerAnimal } from '../api/animales.js'
+import { anularBaja } from '../api/bajas.js'
 import { ErrorApi } from '../api/cliente.js'
 import { borrarFoto, subirFoto } from '../api/fotos.js'
 import { CensoContext } from '../censo/contexto.js'
@@ -11,6 +12,7 @@ import { prepararFoto } from '../utilidades/imagen.js'
 import FichaAnimal from './FichaAnimal.jsx'
 
 vi.mock('../api/animales.js', () => ({ obtenerAnimal: vi.fn() }))
+vi.mock('../api/bajas.js', () => ({ anularBaja: vi.fn() }))
 vi.mock('../api/fotos.js', () => ({ subirFoto: vi.fn(), borrarFoto: vi.fn() }))
 // Se simula solo prepararFoto (jsdom no puede dibujar imágenes)
 vi.mock('../utilidades/imagen.js', async (original) => ({
@@ -78,6 +80,11 @@ function pintar({ ruta = '/rebano/id-15', estado } = {}) {
           <Route path="/rebano" element={<h1>Lista</h1>} />
           <Route path="/rebano/:id" element={<FichaAnimal />} />
           <Route path="/rebano/:id/editar" element={<h1>Editar</h1>} />
+          <Route path="/rebano/:id/baja" element={<h1>Dar de baja</h1>} />
+          <Route
+            path="/rebano/:id/baja/editar"
+            element={<h1>Corregir la baja</h1>}
+          />
           <Route path="/rebano/lotes/:loteId" element={<h1>Lote</h1>} />
         </Routes>
         <Direccion />
@@ -446,6 +453,275 @@ describe('Ficha del animal', () => {
 
     expect(await titulo()).toHaveTextContent('Prueba 15')
     expect(obtenerAnimal).toHaveBeenCalledTimes(2)
+  })
+})
+
+// ---- Altas y bajas ----
+
+const LOTE_ACTIVO = {
+  id: 'lote-a',
+  nombre: 'Lote de prueba A',
+  estado: 'activo',
+}
+const LOTE_ARCHIVADO = {
+  id: 'lote-z',
+  nombre: 'Lote de prueba archivado',
+  estado: 'archivado',
+}
+
+// Baja inventada con la forma de la ficha (con quién la registró)
+function baja(cambios = {}) {
+  return {
+    id: 'baja-1',
+    motivo: 'venta',
+    fecha: '2026-10-05',
+    precision_fecha: 'exacta',
+    causa: null,
+    detalle: null,
+    creado_por: { id: 'u1', nombre: 'Usuario de Prueba Uno' },
+    ...cambios,
+  }
+}
+
+function deBaja(cambiosBaja = {}, cambios = {}) {
+  return animal({ estado: 'baja', baja: baja(cambiosBaja), ...cambios })
+}
+
+const bloqueBaja = () =>
+  screen.getByRole('heading', { name: 'De baja' }).closest('section')
+const dialogo = () => screen.getByRole('alertdialog')
+
+describe('Bajas en la ficha', () => {
+  beforeEach(() => {
+    obtenerAnimal.mockReset()
+    anularBaja.mockReset()
+    guardarEnCenso.mockReset()
+  })
+
+  it('un animal activo tiene "Dar de baja", que lleva a su formulario', async () => {
+    obtenerAnimal.mockResolvedValue(animal())
+    pintar()
+    await titulo()
+
+    expect(
+      screen.queryByRole('heading', { name: 'De baja' }),
+    ).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('link', { name: 'Dar de baja' }))
+
+    expect(direccion()).toBe('/rebano/id-15/baja')
+  })
+
+  it('un animal de baja no tiene "Dar de baja"', async () => {
+    obtenerAnimal.mockResolvedValue(deBaja())
+    pintar()
+    await titulo()
+
+    expect(
+      screen.queryByRole('link', { name: 'Dar de baja' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('muestra el bloque "De baja" de una venta, con quién la registró', async () => {
+    obtenerAnimal.mockResolvedValue(deBaja({ detalle: 'Guía de prueba 0001' }))
+    pintar()
+    await titulo()
+
+    const bloque = bloqueBaja()
+    expect(
+      within(bloque).getByText('Motivo').nextElementSibling,
+    ).toHaveTextContent('Venta')
+    expect(
+      within(bloque).getByText('Fecha').nextElementSibling,
+    ).toHaveTextContent('05/10/2026')
+    // La causa solo se pide en las muertes
+    expect(within(bloque).queryByText('Causa')).not.toBeInTheDocument()
+    expect(bloque).toHaveTextContent('Guía de prueba 0001')
+    expect(bloque).toHaveTextContent('Registrada por Usuario de Prueba Uno')
+  })
+
+  it('una muerte muestra la causa', async () => {
+    obtenerAnimal.mockResolvedValue(
+      deBaja({ motivo: 'muerte', causa: 'ataque_animales' }),
+    )
+    pintar()
+    await titulo()
+
+    const bloque = bloqueBaja()
+    expect(
+      within(bloque).getByText('Motivo').nextElementSibling,
+    ).toHaveTextContent('Muerte')
+    expect(
+      within(bloque).getByText('Causa').nextElementSibling,
+    ).toHaveTextContent('Ataque de animales')
+  })
+
+  it('una baja con fecha aproximada lo indica', async () => {
+    obtenerAnimal.mockResolvedValue(
+      deBaja({ fecha: '2019-01-01', precision_fecha: 'anio' }),
+    )
+    pintar()
+    await titulo()
+
+    expect(
+      within(bloqueBaja()).getByText('Fecha').nextElementSibling,
+    ).toHaveTextContent('2019 (aprox.)')
+  })
+
+  it('"Corregir" lleva a la corrección de la baja', async () => {
+    obtenerAnimal.mockResolvedValue(deBaja())
+    pintar()
+    await titulo()
+
+    await userEvent.click(
+      within(bloqueBaja()).getByRole('link', { name: 'Corregir' }),
+    )
+
+    expect(direccion()).toBe('/rebano/id-15/baja/editar')
+  })
+
+  it('al anular, explica que sigue en su lote activo y lo confirma después', async () => {
+    obtenerAnimal.mockResolvedValue(
+      deBaja({}, { lote_id: 'lote-a', lote: LOTE_ACTIVO }),
+    )
+    const activo = animal({ lote_id: 'lote-a', lote: LOTE_ACTIVO, baja: null })
+    anularBaja.mockResolvedValue(activo)
+    pintar()
+    await titulo()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Anular baja' }))
+    expect(dialogo()).toHaveAccessibleName('¿Anular la baja?')
+    expect(dialogo()).toHaveAccessibleDescription(
+      'El animal volverá al rebaño como activo. Seguirá en el lote «Lote de prueba A».',
+    )
+
+    await userEvent.click(
+      within(dialogo()).getByRole('button', { name: 'Anular baja' }),
+    )
+
+    expect(anularBaja).toHaveBeenCalledWith('baja-1')
+    expect(guardarEnCenso).toHaveBeenCalledWith(activo)
+    const aviso = await screen.findByText('Baja anulada')
+    expect(aviso.closest('[role="status"]')).toHaveTextContent(
+      'El animal vuelve a estar activo en el lote «Lote de prueba A».',
+    )
+    // La ficha ya muestra el animal activo
+    expect(
+      screen.queryByRole('heading', { name: 'De baja' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: 'Dar de baja' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  })
+
+  it('con el lote archivado, el diálogo avisa y el resultado dice que se ha quedado sin lote', async () => {
+    obtenerAnimal.mockResolvedValue(
+      deBaja({}, { lote_id: 'lote-z', lote: LOTE_ARCHIVADO }),
+    )
+    anularBaja.mockResolvedValue(
+      animal({ lote_id: null, lote: null, baja: null }),
+    )
+    pintar()
+    await titulo()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Anular baja' }))
+    expect(dialogo()).toHaveAccessibleDescription(
+      'El animal volverá al rebaño como activo. Su lote, «Lote de prueba archivado», está archivado, así que volverá sin lote.',
+    )
+
+    await userEvent.click(
+      within(dialogo()).getByRole('button', { name: 'Anular baja' }),
+    )
+
+    const aviso = await screen.findByText('Baja anulada')
+    expect(aviso.closest('[role="status"]')).toHaveTextContent(
+      'El animal vuelve a estar activo y se ha quedado sin lote, porque su lote «Lote de prueba archivado» está archivado.',
+    )
+    expect(dato('Lote')).toHaveTextContent('Sin lote')
+  })
+
+  it('sin lote, el diálogo dice que seguirá sin lote', async () => {
+    obtenerAnimal.mockResolvedValue(deBaja({}, { lote_id: null, lote: null }))
+    pintar()
+    await titulo()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Anular baja' }))
+
+    expect(dialogo()).toHaveAccessibleDescription(
+      'El animal volverá al rebaño como activo. Seguirá sin lote.',
+    )
+  })
+
+  it('"Cancelar" cierra el diálogo sin anular', async () => {
+    obtenerAnimal.mockResolvedValue(deBaja())
+    pintar()
+    await titulo()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Anular baja' }))
+    await userEvent.click(
+      within(dialogo()).getByRole('button', { name: 'Cancelar' }),
+    )
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(anularBaja).not.toHaveBeenCalled()
+    expect(bloqueBaja()).toBeInTheDocument()
+  })
+
+  it('si falla, el error sale en el diálogo y la baja sigue', async () => {
+    obtenerAnimal.mockResolvedValue(deBaja())
+    anularBaja.mockRejectedValue(new ErrorApi({ tipo: 'red' }))
+    pintar()
+    await titulo()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Anular baja' }))
+    await userEvent.click(
+      within(dialogo()).getByRole('button', { name: 'Anular baja' }),
+    )
+
+    expect(await within(dialogo()).findByRole('alert')).toHaveTextContent(
+      'No se puede conectar con el servidor. Vuelve a intentarlo.',
+    )
+    expect(guardarEnCenso).not.toHaveBeenCalled()
+    expect(screen.queryByText('Baja anulada')).not.toBeInTheDocument()
+    expect(bloqueBaja()).toBeInTheDocument()
+  })
+
+  it('un animal comprado muestra la fecha de compra y la procedencia', async () => {
+    obtenerAnimal.mockResolvedValue(
+      animal({
+        origen: 'comprada',
+        fecha_compra: '2025-04-02',
+        procedencia: 'Procedencia de prueba',
+      }),
+    )
+    pintar()
+    await titulo()
+
+    expect(dato('Origen')).toHaveTextContent('Comprada')
+    expect(dato('Compra')).toHaveTextContent('02/04/2025')
+    expect(dato('Procedencia')).toHaveTextContent('Procedencia de prueba')
+  })
+
+  it('un animal nacido en la explotación no tiene datos de compra', async () => {
+    obtenerAnimal.mockResolvedValue(animal())
+    pintar()
+    await titulo()
+
+    expect(screen.queryByText('Compra')).not.toBeInTheDocument()
+    expect(screen.queryByText('Procedencia')).not.toBeInTheDocument()
+  })
+
+  it('un alta histórica sin origen ni tipo electrónico dice "No consta"', async () => {
+    obtenerAnimal.mockResolvedValue(
+      deBaja({}, { origen: null, tipo_electronico: null }),
+    )
+    pintar()
+    const tarjeta = (await titulo()).closest('section')
+
+    expect(dato('Origen')).toHaveTextContent('No consta')
+    const etiquetas = within(tarjeta).getByRole('list', { name: 'Resumen' })
+    expect(etiquetas).not.toHaveTextContent('Bolo')
+    expect(etiquetas).not.toHaveTextContent('Crotal')
   })
 })
 

@@ -529,6 +529,27 @@ describe('Fotos pendientes en Rebaño', () => {
     expect(tarjeta('Prueba Baja')).not.toHaveTextContent(/Sin fotos|Falta/)
   })
 
+  it('la etiqueta de baja dice el motivo', () => {
+    const conBaja = (n, nombre, motivo) =>
+      animal(n, {
+        nombre_o_numero: nombre,
+        estado: 'baja',
+        baja: { id: `baja-${n}`, motivo },
+      })
+    pintar({
+      ruta: '/rebano?estado=baja',
+      animales: [
+        conBaja(1, 'Vendida', 'venta'),
+        conBaja(2, 'Muerta', 'muerte'),
+        conBaja(3, 'Sacrificada', 'sacrificio'),
+      ],
+    })
+
+    expect(tarjeta('Vendida')).toHaveTextContent('Baja: venta')
+    expect(tarjeta('Muerta')).toHaveTextContent('Baja: muerte')
+    expect(tarjeta('Sacrificada')).toHaveTextContent('Baja: sacrificio')
+  })
+
   it('el botón "Ovejas sin fotos" cuenta todo el censo y lleva al recorrido', async () => {
     pintar({
       animales: [
