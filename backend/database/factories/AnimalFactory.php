@@ -111,6 +111,7 @@ class AnimalFactory extends Factory
             'fecha_compra' => fake()
                 ->dateTimeBetween($atributos['fecha_nacimiento'] ?? '-8 years', 'now')
                 ->format('Y-m-d'),
+            'precision_compra' => PrecisionFecha::Exacta,
             'procedencia' => 'Procedencia de prueba',
         ]);
     }

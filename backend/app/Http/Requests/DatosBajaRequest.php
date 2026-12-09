@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\PrecisionFecha;
 use App\Models\Animal;
 use App\Utilidades\FechaAproximada;
 use Illuminate\Foundation\Http\FormRequest;
@@ -71,7 +72,9 @@ abstract class DatosBajaRequest extends FormRequest
                 $this->reglasBaja()->comprobarOrden(
                     $validator,
                     FechaAproximada::desde($animal->fecha_nacimiento, $animal->precision_nacimiento),
-                    FechaAproximada::desde($animal->fecha_compra),
+                    // Una compra sin precisión guardada es de antes de que
+                    // existiera la precisión: era siempre exacta.
+                    FechaAproximada::desde($animal->fecha_compra, $animal->precision_compra ?? PrecisionFecha::Exacta),
                 );
             },
         ];

@@ -32,12 +32,11 @@ abstract class DatosLoteRequest extends FormRequest
     {
         $cambios = [];
 
-        // "  Lote   A " → "Lote A". \s cubre espacios, tabuladores y saltos de
-        // línea, y \x{00A0} el "espacio duro" que a veces llega al pegar.
+        // "  Lote   A " → "Lote A" (ver Lote::normalizarNombre()).
         // (Un nombre solo con espacios ya llega como null: Laravel recorta
         // los textos y convierte los vacíos en null antes de llegar aquí.)
         if (is_string($this->input('nombre'))) {
-            $cambios['nombre'] = trim(preg_replace('/[\s\x{00A0}]+/u', ' ', $this->input('nombre')));
+            $cambios['nombre'] = Lote::normalizarNombre($this->input('nombre'));
         }
 
         if (is_string($this->input('id'))) {

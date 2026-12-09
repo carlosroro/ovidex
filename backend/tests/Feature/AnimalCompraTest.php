@@ -44,6 +44,7 @@ class AnimalCompraTest extends TestCase
         return array_merge([
             'origen' => 'comprada',
             'fecha_compra' => '2022-06-01',
+            'precision_compra' => 'exacta',
             'procedencia' => 'Procedencia de prueba',
         ], $cambios);
     }
@@ -73,7 +74,7 @@ class AnimalCompraTest extends TestCase
 
     public function test_un_activo_comprado_necesita_la_fecha_de_compra(): void
     {
-        $this->crear($this->comprada(['fecha_compra' => null]))
+        $this->crear($this->comprada(['fecha_compra' => null, 'precision_compra' => null]))
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['fecha_compra' => 'Indica la fecha de compra.']);
     }

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AnimalController;
 use App\Http\Controllers\BajaController;
+use App\Http\Controllers\CargaCensoController;
 use App\Http\Controllers\EstadoController;
 use App\Http\Controllers\FotoController;
 use App\Http\Controllers\LoteController;
@@ -73,6 +74,16 @@ Route::middleware('auth:sanctum')->group(function () {
         ->group(function () {
             Route::put('/', 'update')->name('bajas.update');
             Route::post('/anular', 'anular')->name('bajas.anular');
+        });
+
+    // Carga inicial del censo desde una hoja de cálculo: validar (vista
+    // previa, no guarda nada) e importar (guarda todo o nada). Reciben el
+    // texto de las celdas, no el archivo.
+    Route::controller(CargaCensoController::class)
+        ->prefix('carga-censo')
+        ->group(function () {
+            Route::post('/validar', 'validar')->name('carga-censo.validar');
+            Route::post('/importar', 'importar')->name('carga-censo.importar');
         });
 
     // Fotos. La subida cuelga del animal, porque necesita saber de quién es
