@@ -140,7 +140,7 @@ class AnimalDeBajaTest extends TestCase
     {
         $animal = $this->bajaDel1DeMayo();
 
-        $this->editar($animal, ['origen' => 'comprada', 'fecha_compra' => '2023-06-01'])
+        $this->editar($animal, ['origen' => 'comprada', 'fecha_compra' => '2023-06-01', 'precision_compra' => 'exacta'])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['fecha_compra' => 'La fecha de compra no puede ser posterior a la baja.']);
     }

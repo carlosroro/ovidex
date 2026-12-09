@@ -130,6 +130,11 @@ async function rellenarObligatorios() {
 // Cuerpo enviado a crearAnimal en la última llamada
 const enviado = () => crearAnimal.mock.lastCall[0]
 
+// Grupo de opciones por su leyenda, y una opción dentro de él
+const grupo = (nombre) => screen.getByRole('group', { name: nombre })
+const enGrupo = (nombreGrupo, nombreOpcion) =>
+  within(grupo(nombreGrupo)).getByRole('radio', { name: nombreOpcion })
+
 describe('Formulario de alta', () => {
   beforeEach(() => {
     vi.resetAllMocks()
@@ -278,6 +283,7 @@ describe('Formulario de alta', () => {
       origen: 'nacida',
       // Sin origen comprada, los datos de compra van vacíos
       fecha_compra: null,
+      precision_compra: null,
       procedencia: null,
       madre_id: null,
       padre_id: null,
@@ -763,19 +769,32 @@ describe('Datos de compra', () => {
     vi.resetAllMocks()
   })
 
+  const COMPRA = 'Fecha de compra (obligatorio)'
   const elegirComprada = () =>
     userEvent.click(screen.getByRole('radio', { name: 'Comprada' }))
-  const fechaCompra = () =>
-    screen.getByLabelText('Fecha de compra (obligatorio)')
+  const fechaCompra = () => screen.getByLabelText('Fecha de compra')
+  const precisionCompra = (opcion) => userEvent.click(enGrupo(COMPRA, opcion))
 
-  it('los campos de compra solo aparecen con origen Comprada', async () => {
+  it('los campos de compra solo aparecen con origen Comprada, con la fecha exacta elegida', async () => {
     pintar()
     expect(screen.queryByText(/Fecha de compra/)).not.toBeInTheDocument()
 
     await elegirComprada()
 
+    expect(enGrupo(COMPRA, 'Fecha exacta')).toBeChecked()
     expect(fechaCompra()).toHaveAttribute('type', 'date')
     expect(screen.getByLabelText('Procedencia (opcional)')).toBeInTheDocument()
+  })
+
+  it('en un alta normal no se ofrece "Desconocida"', async () => {
+    pintar()
+    await elegirComprada()
+
+    expect(
+      within(grupo(COMPRA))
+        .getAllByRole('radio')
+        .map((r) => r.labels[0].textContent),
+    ).toEqual(['Fecha exacta', 'Mes y año', 'Solo el año'])
   })
 
   it('comprada sin fecha de compra: error con el foco y sin llamar a la API', async () => {
@@ -792,7 +811,7 @@ describe('Datos de compra', () => {
     expect(crearAnimal).not.toHaveBeenCalled()
   })
 
-  it('envía la fecha de compra y la procedencia sin espacios sobrantes', async () => {
+  it('envía la fecha exacta con su precisión y la procedencia sin espacios sobrantes', async () => {
     crearAnimal.mockResolvedValue(animalGuardado())
     pintar()
     await rellenarObligatorios()
@@ -808,8 +827,58 @@ describe('Datos de compra', () => {
     expect(enviado()).toMatchObject({
       origen: 'comprada',
       fecha_compra: '2022-05-10',
+      precision_compra: 'exacta',
       procedencia: 'Procedencia de prueba',
     })
+  })
+
+  it('compra con mes y año: se envía el día 1', async () => {
+    crearAnimal.mockResolvedValue(animalGuardado())
+    pintar()
+    await rellenarObligatorios()
+    await elegirComprada()
+
+    await precisionCompra('Mes y año')
+    await userEvent.selectOptions(screen.getByLabelText('Mes de compra'), '03')
+    await userEvent.type(screen.getByLabelText('Año de compra'), '2021')
+    await guardar()
+
+    expect(enviado()).toMatchObject({
+      fecha_compra: '2021-03-01',
+      precision_compra: 'mes',
+    })
+  })
+
+  it('compra solo con el año: se envía el 1 de enero', async () => {
+    crearAnimal.mockResolvedValue(animalGuardado())
+    pintar()
+    await rellenarObligatorios()
+    await elegirComprada()
+
+    await precisionCompra('Solo el año')
+    await userEvent.type(screen.getByLabelText('Año de compra'), '2021')
+    await guardar()
+
+    expect(enviado()).toMatchObject({
+      fecha_compra: '2021-01-01',
+      precision_compra: 'anio',
+    })
+  })
+
+  it('compra con el año incompleto: error en el año y sin llamar a la API', async () => {
+    pintar()
+    await rellenarObligatorios()
+    await elegirComprada()
+
+    await precisionCompra('Solo el año')
+    await userEvent.type(screen.getByLabelText('Año de compra'), '21')
+    await guardar()
+
+    expect(screen.getByLabelText('Año de compra')).toHaveAccessibleDescription(
+      'Indica el año de compra (4 cifras).',
+    )
+    expect(screen.getByLabelText('Año de compra')).toHaveFocus()
+    expect(crearAnimal).not.toHaveBeenCalled()
   })
 
   it('al volver a nacida, los campos desaparecen y se envían vacíos', async () => {
@@ -817,7 +886,8 @@ describe('Datos de compra', () => {
     pintar()
     await rellenarObligatorios()
     await elegirComprada()
-    fireEvent.change(fechaCompra(), { target: { value: '2022-05-10' } })
+    await precisionCompra('Solo el año')
+    await userEvent.type(screen.getByLabelText('Año de compra'), '2021')
     await userEvent.type(
       screen.getByLabelText('Procedencia (opcional)'),
       'Procedencia de prueba',
@@ -832,25 +902,87 @@ describe('Datos de compra', () => {
     expect(enviado()).toMatchObject({
       origen: 'nacida',
       fecha_compra: null,
+      precision_compra: null,
       procedencia: null,
     })
   })
 
-  it('la edición de un comprado muestra su fecha de compra y su procedencia', async () => {
+  it('al volver a elegir Comprada, la precisión empieza otra vez en "Fecha exacta"', async () => {
+    pintar()
+    await elegirComprada()
+    await precisionCompra('Solo el año')
+
+    await userEvent.click(
+      screen.getByRole('radio', { name: 'Nacida en la explotación' }),
+    )
+    await elegirComprada()
+
+    expect(enGrupo(COMPRA, 'Fecha exacta')).toBeChecked()
+    expect(fechaCompra()).toHaveValue('')
+  })
+
+  it('la edición de una compra exacta muestra su fecha y su procedencia', async () => {
     obtenerAnimal.mockResolvedValue(
       animalGuardado({
         origen: 'comprada',
         fecha_compra: '2022-05-10',
+        precision_compra: 'exacta',
         procedencia: 'Procedencia de prueba',
       }),
     )
     pintar('/rebano/id-15/editar')
 
-    expect(
-      await screen.findByLabelText('Fecha de compra (obligatorio)'),
-    ).toHaveValue('2022-05-10')
+    expect(await screen.findByLabelText('Fecha de compra')).toHaveValue(
+      '2022-05-10',
+    )
+    expect(enGrupo(COMPRA, 'Fecha exacta')).toBeChecked()
     expect(screen.getByLabelText('Procedencia (opcional)')).toHaveValue(
       'Procedencia de prueba',
+    )
+  })
+
+  it('la edición de una compra aproximada muestra su precisión y la vuelve a enviar', async () => {
+    const comprada = animalGuardado({
+      origen: 'comprada',
+      fecha_compra: '2021-01-01',
+      precision_compra: 'anio',
+    })
+    obtenerAnimal.mockResolvedValue(comprada)
+    actualizarAnimal.mockResolvedValue(comprada)
+    pintar('/rebano/id-15/editar')
+
+    expect(await screen.findByLabelText('Año de compra')).toHaveValue('2021')
+    expect(enGrupo(COMPRA, 'Solo el año')).toBeChecked()
+
+    await guardar()
+
+    expect(actualizarAnimal.mock.lastCall[1]).toMatchObject({
+      fecha_compra: '2021-01-01',
+      precision_compra: 'anio',
+    })
+  })
+
+  it('un error de la API en la precisión se muestra en su grupo', async () => {
+    crearAnimal.mockRejectedValue(
+      new ErrorApi({
+        tipo: 'http',
+        estado: 422,
+        datos: {
+          errors: {
+            precision_compra: ['Elige la precisión de la fecha de compra.'],
+          },
+        },
+      }),
+    )
+    pintar()
+    await rellenarObligatorios()
+    await elegirComprada()
+    fireEvent.change(fechaCompra(), { target: { value: '2022-05-10' } })
+
+    await guardar()
+
+    expect(grupo(COMPRA)).toHaveAccessibleDescription(
+      'Elige la precisión de la fecha de compra.',
     )
   })
 })
@@ -864,9 +996,6 @@ describe('Alta histórica', () => {
     userEvent.click(
       screen.getByRole('radio', { name: 'No, ya no está (alta histórica)' }),
     )
-  const grupo = (nombre) => screen.getByRole('group', { name: nombre })
-  const enGrupo = (nombreGrupo, nombreOpcion) =>
-    within(grupo(nombreGrupo)).getByRole('radio', { name: nombreOpcion })
 
   // Lo mínimo del animal: código, sexo y nacimiento desconocido
   async function rellenarAnimalMinimo() {
@@ -985,10 +1114,79 @@ describe('Alta histórica', () => {
     await userEvent.click(screen.getByRole('radio', { name: 'Comprada' }))
     await rellenarBaja()
 
-    expect(screen.getByLabelText('Fecha de compra')).toBeInTheDocument()
+    expect(grupo('Fecha de compra (opcional)')).toBeInTheDocument()
+    expect(screen.getByLabelText('Fecha de compra')).toHaveValue('')
     await guardar()
 
-    expect(enviado()).toMatchObject({ origen: 'comprada', fecha_compra: null })
+    expect(enviado()).toMatchObject({
+      origen: 'comprada',
+      fecha_compra: null,
+      precision_compra: null,
+    })
+  })
+
+  it('compra "Desconocida": sin campos de fecha y sin fecha de compra', async () => {
+    crearAnimal.mockResolvedValue(animalGuardado())
+    pintar()
+    await elegirHistorica()
+    await rellenarAnimalMinimo()
+    await userEvent.click(screen.getByRole('radio', { name: 'Comprada' }))
+    await rellenarBaja()
+
+    await userEvent.click(enGrupo('Fecha de compra (opcional)', 'Desconocida'))
+    expect(screen.queryByLabelText('Fecha de compra')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Año de compra')).not.toBeInTheDocument()
+    await guardar()
+
+    expect(enviado()).toMatchObject({
+      origen: 'comprada',
+      fecha_compra: null,
+      precision_compra: null,
+    })
+  })
+
+  it('compra a medio escribir: aunque no sea obligatoria, da error', async () => {
+    pintar()
+    await elegirHistorica()
+    await rellenarAnimalMinimo()
+    await userEvent.click(screen.getByRole('radio', { name: 'Comprada' }))
+    await rellenarBaja()
+
+    await userEvent.click(enGrupo('Fecha de compra (opcional)', 'Mes y año'))
+    await userEvent.type(screen.getByLabelText('Año de compra'), '2018')
+    await guardar()
+
+    expect(screen.getByLabelText('Mes de compra')).toHaveAccessibleDescription(
+      'Indica el mes y el año de compra.',
+    )
+    expect(crearAnimal).not.toHaveBeenCalled()
+  })
+
+  it('compra "Desconocida" y vuelta a "Sí": hay que elegir otra precisión', async () => {
+    pintar()
+    await elegirHistorica()
+    await rellenarAnimalMinimo()
+    await userEvent.click(screen.getByRole('radio', { name: 'Comprada' }))
+    await userEvent.click(enGrupo('Fecha de compra (opcional)', 'Desconocida'))
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Sí' }))
+    // Ya no se ofrece, así que ninguna opción sale marcada
+    expect(
+      within(grupo('Fecha de compra (obligatorio)')).queryByRole('radio', {
+        checked: true,
+      }),
+    ).not.toBeInTheDocument()
+    await userEvent.click(
+      enGrupo('Identificador electrónico (obligatorio)', 'Bolo ruminal'),
+    )
+    await userEvent.click(enGrupo('Fecha de nacimiento', 'Solo el año'))
+    await userEvent.type(screen.getByLabelText('Año'), '2020')
+    await guardar()
+
+    expect(grupo('Fecha de compra (obligatorio)')).toHaveAccessibleDescription(
+      'Elige la precisión de la fecha de compra.',
+    )
+    expect(crearAnimal).not.toHaveBeenCalled()
   })
 
   it('al volver a "Sí", desaparece la Baja, vuelve el Lote y se crea activo', async () => {
@@ -1094,6 +1292,30 @@ describe('Edición de un animal de baja', () => {
     expect(actualizarAnimal.mock.lastCall[1]).toMatchObject({
       tipo_electronico: null,
       origen: null,
+    })
+  })
+
+  it('una compra sin fecha muestra "Desconocida" y se guarda sin fecha', async () => {
+    const deBaja = animalGuardado({
+      estado: 'baja',
+      origen: 'comprada',
+      fecha_compra: null,
+      precision_compra: null,
+    })
+    obtenerAnimal.mockResolvedValue(deBaja)
+    actualizarAnimal.mockResolvedValue(deBaja)
+    pintar('/rebano/id-15/editar')
+
+    expect(
+      await screen.findByRole('radio', { name: 'Desconocida', checked: true }),
+    ).toBeInTheDocument()
+    expect(enGrupo('Fecha de compra (opcional)', 'Desconocida')).toBeChecked()
+    await guardar()
+
+    expect(actualizarAnimal.mock.lastCall[1]).toMatchObject({
+      origen: 'comprada',
+      fecha_compra: null,
+      precision_compra: null,
     })
   })
 

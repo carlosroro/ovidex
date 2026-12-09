@@ -60,6 +60,9 @@ class CensoPruebaSeeder extends Seeder
 
             [$fecha, $precision] = $datos['nacimiento'];
             $comprada = $datos['origen'] === Origen::Comprada;
+            // Algunas compras son aproximadas (de mes o de año), como pasa
+            // con las ovejas compradas hace años.
+            $precisionCompra = $comprada ? ($datos['compra'] ?? PrecisionFecha::Exacta) : null;
 
             $animal = new Animal([
                 'id' => $id,
@@ -72,7 +75,8 @@ class CensoPruebaSeeder extends Seeder
                 'fecha_nacimiento' => $fecha,
                 'precision_nacimiento' => $precision,
                 'origen' => $datos['origen'],
-                'fecha_compra' => $comprada ? self::fechaCompra($fecha, $precision) : null,
+                'fecha_compra' => $comprada ? $precisionCompra->normalizar(self::fechaCompra($fecha, $precision)) : null,
+                'precision_compra' => $precisionCompra,
                 'procedencia' => $comprada ? 'Procedencia de prueba' : null,
                 'madre_id' => $madreId,
                 'padre_id' => $padreId,
@@ -157,11 +161,12 @@ class CensoPruebaSeeder extends Seeder
                 'raza' => 'Raza de prueba A', 'nacimiento' => $this->exacta(7, 1),
                 'notas' => 'Nota inventada para probar cómo se ven las notas en la ficha.'],
             6 => ['sexo' => $h, 'nombre' => 'Prueba 6', 'tipo' => $crotal, 'origen' => $comprada,
-                'nacimiento' => $this->anio(7)],
+                'nacimiento' => $this->anio(7), 'compra' => PrecisionFecha::Anio],
             7 => ['sexo' => $h, 'tipo' => $bolo, 'origen' => $comprada, 'nacimiento' => $this->desconocida()],
             8 => ['sexo' => $h, 'nombre' => 'Prueba 8', 'tipo' => $bolo, 'origen' => $nacida,
                 'raza' => 'Raza de prueba B', 'nacimiento' => $this->mes(6, 4)],
-            9 => ['sexo' => $h, 'tipo' => $ninguno, 'origen' => $comprada, 'nacimiento' => $this->anio(8)],
+            9 => ['sexo' => $h, 'tipo' => $ninguno, 'origen' => $comprada, 'nacimiento' => $this->anio(8),
+                'compra' => PrecisionFecha::Mes],
             10 => ['sexo' => $h, 'nombre' => 'Prueba 10', 'tipo' => $crotal, 'origen' => $nacida,
                 'raza' => 'Raza de prueba A', 'nacimiento' => $this->exacta(5, 8)],
             11 => ['sexo' => $h, 'tipo' => $bolo, 'origen' => $nacida, 'nacimiento' => $this->exacta(5, 1)],

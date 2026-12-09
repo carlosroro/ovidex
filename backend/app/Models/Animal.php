@@ -50,6 +50,7 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
     'precision_nacimiento',
     'origen',
     'fecha_compra',
+    'precision_compra',
     'procedencia',
     'madre_id',
     'padre_id',
@@ -77,6 +78,7 @@ class Animal extends Model implements TieneFotos
             'precision_nacimiento' => PrecisionFecha::class,
             'origen' => Origen::class,
             'fecha_compra' => 'date',
+            'precision_compra' => PrecisionFecha::class,
             'estado' => EstadoAnimal::class,
         ];
     }
@@ -92,6 +94,7 @@ class Animal extends Model implements TieneFotos
         static::saving(function (Animal $animal) {
             if ($animal->origen !== Origen::Comprada) {
                 $animal->fecha_compra = null;
+                $animal->precision_compra = null;
                 $animal->procedencia = null;
             }
         });

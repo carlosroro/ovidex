@@ -1,7 +1,7 @@
 # navegacion Specification
 
 ## Purpose
-Permitir moverse entre las secciones principales de la app con rutas propias, una barra de navegación inferior y un menú de acciones frecuentes.
+Permitir moverse entre las secciones principales de la app con rutas propias, una barra de navegación inferior y un menú de acciones frecuentes; la sección Más reúne la carga del censo desde una hoja de cálculo, los ajustes y el estado de la conexión.
 ## Requirements
 ### Requirement: Rutas de las secciones principales
 La app SHALL tener una dirección (ruta) propia para cada sección principal: Inicio (`/`), Rebaño (`/rebano`), Almacén (`/almacen`) y Más (`/mas`). Con la sesión iniciada, abrir o recargar cualquiera de esas direcciones MUST mostrar directamente su pantalla. Sin sesión, MUST llevar antes al login.
@@ -80,11 +80,19 @@ El botón central "Registrar" SHALL abrir un menú que aparece desde la parte in
 - **THEN** el foco se mueve solo entre los elementos del menú
 
 ### Requirement: Sección Más
-La pantalla Más SHALL mostrar con qué usuario se ha iniciado sesión, una lista de enlaces a sus subpantallas, Ajustes (`/mas/ajustes`) y Estado de la conexión (`/mas/estado`), y un botón "Cerrar sesión". Cada subpantalla MUST tener un enlace para volver a Más.
+La pantalla Más SHALL mostrar con qué usuario se ha iniciado sesión, una lista de enlaces a sus subpantallas, Cargar desde Excel (`/mas/carga`), Ajustes (`/mas/ajustes`) y Estado de la conexión (`/mas/estado`), y un botón "Cerrar sesión". Cada subpantalla MUST tener un enlace para volver a Más. Con la sesión iniciada, abrir o recargar cualquiera de las subpantallas MUST mostrar directamente su pantalla, y en todas MUST aparecer "Más" destacado en la barra de navegación.
 
 #### Scenario: Ir a Ajustes
 - **WHEN** el usuario pulsa "Ajustes" en la pantalla Más
 - **THEN** se muestra la pantalla de Ajustes con un enlace para volver a Más
+
+#### Scenario: Ir a la carga desde Excel
+- **WHEN** el usuario pulsa "Cargar desde Excel" en la pantalla Más
+- **THEN** se muestra la pantalla de carga con un enlace para volver a Más y "Más" destacado en la barra
+
+#### Scenario: Recargar la pantalla de carga
+- **WHEN** el usuario con sesión está en `/mas/carga` y recarga la página
+- **THEN** sigue viendo la pantalla de carga
 
 #### Scenario: Selector de apariencia en Ajustes
 - **WHEN** el usuario está en Ajustes

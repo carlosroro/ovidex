@@ -28,7 +28,6 @@ import {
   fechaPrecisionParaApi,
   fechaPrecisionVacia,
 } from '../utilidades/fechaPrecision.js'
-import { fechaDeHoy } from '../utilidades/fechas.js'
 import { NO_SE_SABE } from '../utilidades/textosAnimal.js'
 import { nuevoUuid } from '../utilidades/uuid.js'
 import './FormularioAnimal.css'
@@ -66,6 +65,21 @@ const MENSAJES_NACIMIENTO = {
   anio: 'Indica el año de nacimiento (4 cifras).',
 }
 
+// Mensajes de la fecha de compra, según su precisión
+const MENSAJES_COMPRA = {
+  exacta: 'Indica la fecha de compra.',
+  mes: 'Indica el mes y el año de compra.',
+  anio: 'Indica el año de compra (4 cifras).',
+}
+
+// Etiquetas de los campos de la compra: distintas de las del nacimiento,
+// que puede estar en pantalla a la vez
+const ETIQUETAS_COMPRA = {
+  fecha: 'Fecha de compra',
+  mes: 'Mes de compra',
+  anio: 'Año de compra',
+}
+
 // Orden de los campos en pantalla: el foco va al primero que tenga error
 const ORDEN_CAMPOS = [
   'codigo_oficial',
@@ -77,6 +91,7 @@ const ORDEN_CAMPOS = [
   'precision_nacimiento',
   'fecha_nacimiento',
   'origen',
+  'precision_compra',
   'fecha_compra',
   'procedencia',
   'madre_id',
@@ -102,7 +117,8 @@ const VACIO = {
   // { precision, fecha, mes, anio }: ver utilidades/fechaPrecision.js
   nacimiento: fechaPrecisionVacia('exacta'),
   origen: 'nacida',
-  fecha_compra: '', // solo con origen comprada
+  // Solo con origen comprada; con la misma forma que el nacimiento
+  compra: fechaPrecisionVacia('exacta'),
   procedencia: '',
   madre: null, // { id, codigo_oficial, nombre_o_numero }
   padre: null,
@@ -131,7 +147,7 @@ function datosDesdeAnimal(animal) {
       animal.precision_nacimiento,
     ),
     origen: animal.origen ?? DESCONOCIDO,
-    fecha_compra: animal.fecha_compra ?? '',
+    compra: compraDesdeApi(animal),
     procedencia: animal.procedencia ?? '',
     madre: animal.madre ?? null,
     padre: animal.padre ?? null,
@@ -141,6 +157,26 @@ function datosDesdeAnimal(animal) {
     baja: bajaVacia(),
   }
 }
+
+/*
+ * Compra de un animal de la API. Sin fecha (solo en los animales de baja),
+ * "Desconocida" si es comprado y una compra vacía si no lo es. Una compra sin
+ * precisión guardada se trata como exacta.
+ */
+function compraDesdeApi(animal) {
+  if (animal.fecha_compra) {
+    return fechaPrecisionDesdeApi(
+      animal.fecha_compra,
+      animal.precision_compra ?? 'exacta',
+    )
+  }
+  return fechaPrecisionVacia(
+    animal.origen === 'comprada' ? 'desconocida' : 'exacta',
+  )
+}
+
+// ¿No se ha escrito nada de la fecha? (ni fecha, ni mes, ni año)
+const fechaSinEmpezar = (valor) => !valor.fecha && !valor.mes && !valor.anio
 
 // Texto opcional: sin espacios sobrantes y null si queda vacío
 const textoOpcional = (texto) => texto.trim() || null
@@ -153,8 +189,11 @@ const valorOpcional = (valor) => (valor && valor !== DESCONOCIDO ? valor : null)
  * (no se admite) y con la baja, que lleva su propio UUID.
  */
 function datosParaEnviar(datos, idBaja) {
-  // Los datos de compra solo se envían con origen comprada
+  // Los datos de compra solo se envían con origen comprada. Sin fecha
+  // ("Desconocida", o sin escribir cuando no es obligatoria), tampoco se
+  // envía la precisión
   const comprada = datos.origen === 'comprada'
+  const fechaCompra = comprada ? fechaPrecisionParaApi(datos.compra) : null
   const cuerpo = {
     codigo_oficial: `ES${datos.digitos}`,
     tipo_electronico: valorOpcional(datos.tipo_electronico),
@@ -166,7 +205,8 @@ function datosParaEnviar(datos, idBaja) {
     precision_nacimiento: datos.nacimiento.precision,
     fecha_nacimiento: fechaPrecisionParaApi(datos.nacimiento),
     origen: valorOpcional(datos.origen),
-    fecha_compra: comprada ? datos.fecha_compra || null : null,
+    fecha_compra: fechaCompra,
+    precision_compra: fechaCompra ? datos.compra.precision : null,
     procedencia: comprada ? textoOpcional(datos.procedencia) : null,
     madre_id: datos.madre?.id ?? null,
     padre_id: datos.padre?.id ?? null,
@@ -184,7 +224,9 @@ function datosParaEnviar(datos, idBaja) {
  * repetido, sexo de la madre, fecha futura…) lo comprueba la API.
  * - seraActivo: false en el alta histórica y al editar un animal de baja.
  *   Entonces el identificador, el origen y la fecha de compra no son
- *   obligatorios (se rellenan de memoria).
+ *   obligatorios (se rellenan de memoria): la compra se puede dejar sin
+ *   escribir o elegir "Desconocida", pero lo que se escriba tiene que estar
+ *   completo.
  * Devuelve { campo: mensaje } con los errores encontrados, con los nombres
  * de campo de la API ("baja.motivo" para los de la baja).
  */
@@ -210,8 +252,16 @@ function validar(datos, seraActivo) {
   if (seraActivo && !valorOpcional(datos.origen))
     errores.origen = 'Elige el origen.'
 
-  if (seraActivo && datos.origen === 'comprada' && !datos.fecha_compra)
-    errores.fecha_compra = 'Indica la fecha de compra.'
+  if (datos.origen === 'comprada') {
+    const errorCompra = errorFechaPrecision(datos.compra, MENSAJES_COMPRA)
+    if (seraActivo && datos.compra.precision === 'desconocida') {
+      // "Desconocida" no se ofrece en un activo: viene de un alta histórica
+      // que ha vuelto a "Sí" y hay que elegir otra a conciencia
+      errores.precision_compra = 'Elige la precisión de la fecha de compra.'
+    } else if (errorCompra && (seraActivo || !fechaSinEmpezar(datos.compra))) {
+      errores.fecha_compra = errorCompra
+    }
+  }
 
   if (datos.historica) {
     for (const [campo, mensaje] of Object.entries(erroresBaja(datos.baja))) {
@@ -382,6 +432,15 @@ function ContenidoFormulario({ id }) {
     }
   }
 
+  // Cambia una parte de la compra y quita sus errores
+  function cambiarCompra(cambios) {
+    setDatos((actuales) => ({
+      ...actuales,
+      compra: { ...actuales.compra, ...cambios },
+    }))
+    quitarErrores(['fecha_compra', 'precision_compra'])
+  }
+
   // Quita los errores de varios campos a la vez
   function quitarErrores(nombres) {
     if (!nombres.some((nombre) => errores[nombre])) return
@@ -393,18 +452,22 @@ function ContenidoFormulario({ id }) {
   }
 
   // Al dejar de ser comprada, los datos de compra se vacían (la API no los
-  // admite en otro origen)
+  // admite en otro origen). Así, al volver a elegir "Comprada", la precisión
+  // empieza otra vez en "Fecha exacta"
   function cambiarOrigen(origen) {
     const compra =
-      origen === 'comprada' ? {} : { fecha_compra: '', procedencia: '' }
+      origen === 'comprada'
+        ? {}
+        : { compra: fechaPrecisionVacia('exacta'), procedencia: '' }
     setDatos((actuales) => ({ ...actuales, origen, ...compra }))
-    quitarErrores(['origen', 'fecha_compra', 'procedencia'])
+    quitarErrores(['origen', 'precision_compra', 'fecha_compra', 'procedencia'])
   }
 
   /*
    * "¿Sigue en el rebaño?". Al volver a "Sí", "No se sabe" deja de
    * ofrecerse: si estaba elegido, ninguna opción sale marcada y validar() lo
-   * trata como sin elegir, así que hay que elegir a conciencia. Los datos de
+   * trata como sin elegir, así que hay que elegir a conciencia. Lo mismo con
+   * la compra "Desconocida". Los datos de
    * la baja se conservan por si se vuelve a "No", pero no se envían.
    */
   function cambiarSigue(valor) {
@@ -679,17 +742,22 @@ function ContenidoFormulario({ id }) {
 
         {datos.origen === 'comprada' && (
           <>
-            <CampoTexto
-              ref={refCampo('fecha_compra')}
-              etiqueta={obligatorio('Fecha de compra', seraActivo)}
-              ayuda={seraActivo ? undefined : 'Opcional.'}
-              type="date"
-              max={fechaDeHoy()}
-              value={datos.fecha_compra}
-              onChange={(e) =>
-                cambiar({ fecha_compra: e.target.value }, 'fecha_compra')
+            {/* "Desconocida" (sin fecha de compra) solo cuando la compra no
+                es obligatoria: alta histórica y animal de baja */}
+            <CampoFechaPrecision
+              leyenda={
+                seraActivo
+                  ? 'Fecha de compra (obligatorio)'
+                  : 'Fecha de compra (opcional)'
               }
+              valor={datos.compra}
+              alCambiar={cambiarCompra}
+              conDesconocida={!seraActivo}
+              etiquetas={ETIQUETAS_COMPRA}
               error={errores.fecha_compra}
+              errorPrecision={errores.precision_compra}
+              refPrecision={refCampo('precision_compra')}
+              refFecha={refCampo('fecha_compra')}
             />
 
             <CampoTexto

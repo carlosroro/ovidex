@@ -118,6 +118,7 @@ class AnimalAltaHistoricaTest extends TestCase
         $datos = $this->datosAnimal([
             'origen' => 'comprada',
             'fecha_compra' => '2021-06-01',
+            'precision_compra' => 'exacta',
             'procedencia' => 'Procedencia de prueba',
             'baja' => [
                 'id' => (string) Str::uuid(),
@@ -322,7 +323,7 @@ class AnimalAltaHistoricaTest extends TestCase
     public function test_la_baja_no_puede_ser_anterior_a_la_compra(): void
     {
         $this->crear($this->historica(
-            ['origen' => 'comprada', 'fecha_compra' => '2021-06-01'],
+            ['origen' => 'comprada', 'fecha_compra' => '2021-06-01', 'precision_compra' => 'exacta'],
             ['motivo' => 'venta', 'causa' => null, 'fecha' => '2021-05-31', 'precision_fecha' => 'exacta'],
         ))
             ->assertUnprocessable()

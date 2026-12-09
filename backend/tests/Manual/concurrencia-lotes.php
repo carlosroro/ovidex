@@ -15,10 +15,15 @@
  *   con un animal activo. En los escenarios 3 y 4 (crear y editar un animal
  *   por la API), además, la persona 2 debe recibir un 422 con su mensaje y no
  *   un error de la base de datos.
+ * - El escenario 6 no va de lotes: dos cargas del censo a la vez con un
+ *   crotal en común. Una se guarda entera y la otra recibe un 409, sin
+ *   guardar nada.
  *
  * Usa la conexión configurada en .env (no lleva credenciales escritas). Crea
- * un usuario, un lote y un animal de prueba (y un segundo animal si el
- * escenario 3 falla) y, al final (también si algo falla), borra SOLO eso.
+ * un usuario, un lote y un animal de prueba (los animales que la persona 2
+ * intenta crear o cargar solo se guardan si algo falla; en el escenario 6, la
+ * carga de la persona 1, dos animales) y, al final (también si algo falla),
+ * borra SOLO eso.
  */
 
 use App\Models\Animal;
@@ -26,6 +31,7 @@ use App\Models\Lote;
 use App\Models\MovimientoLote;
 use App\Models\User;
 use App\Servicios\CambiosLote;
+use App\Servicios\CargaCenso\CargaCenso;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -51,12 +57,55 @@ $usuario = User::factory()->create(['nombre' => 'Prueba concurrencia', 'usuario'
 $lote = Lote::factory()->create(['nombre' => "Lote prueba concurrencia $sufijo"]);
 $animal = Animal::factory()->create();
 
+// Códigos de prueba ES00009… que no coinciden con ninguno existente ni entre
+// sí.
+$usados = [];
+$codigoLibre = function () use (&$usados): string {
+    do {
+        $codigo = 'ES00009'.random_int(1_000_000, 9_999_999);
+    } while (in_array($codigo, $usados, true) || Animal::where('codigo_oficial', $codigo)->exists());
+
+    return $usados[] = $codigo;
+};
+
 // Animal que la persona 2 intenta crear en el escenario 3 (solo se guarda si
-// algo va mal). Código de prueba que no coincide con ninguno existente.
+// algo va mal).
 $nuevoId = (string) Str::uuid();
-do {
-    $nuevoCodigo = 'ES00009'.random_int(1_000_000, 9_999_999);
-} while (Animal::where('codigo_oficial', $nuevoCodigo)->exists());
+$nuevoCodigo = $codigoLibre();
+
+// Animal que la persona 2 intenta cargar desde un archivo en el escenario 5
+// (solo se guarda si algo va mal).
+$cargaId = (string) Str::uuid();
+$cargaCodigo = $codigoLibre();
+
+// Escenario 6: dos cargas con un crotal en común. La de la persona 1 lleva el
+// común y otro suyo; la de la persona 2, uno suyo y después el común (así se
+// ve que, al fallar, tampoco se queda guardado el que ya había creado).
+$comunCodigo = $codigoLibre();
+$comunId1 = (string) Str::uuid();
+$soloUnoId = (string) Str::uuid();
+$soloUnoCodigo = $codigoLibre();
+$comunId2 = (string) Str::uuid();
+$soloDosId = (string) Str::uuid();
+$soloDosCodigo = $codigoLibre();
+
+/*
+ * Fila de una carga como la envía el navegador: una hembra activa nacida en
+ * la explotación, sin lote.
+ *
+ * @return array<string, mixed>
+ */
+$filaCarga = fn (int $numero, string $id, string $codigo): array => [
+    'fila' => $numero,
+    'id' => $id,
+    'baja_id' => (string) Str::uuid(),
+    'celdas' => [
+        'Crotal' => $codigo,
+        'Identificador electrónico' => 'Ninguno',
+        'Sexo' => 'Hembra',
+        'Origen' => 'Nacida',
+    ],
+];
 
 // --- Ayudas -----------------------------------------------------------------
 
@@ -65,7 +114,7 @@ do {
  * El comando se pasa como lista (sin pasar por la consola), así que no hay
  * que preocuparse por comillas ni espacios.
  */
-$lanzar = function (string $accion) use ($lote, $usuario, $animal, $nuevoId, $nuevoCodigo) {
+$lanzar = function (string $accion) use ($lote, $usuario, $animal, $nuevoId, $nuevoCodigo, $cargaId, $cargaCodigo, $filaCarga, $soloDosId, $soloDosCodigo, $comunId2, $comunCodigo) {
     $entorno = array_merge(getenv(), [
         'PRUEBA_ACCION' => $accion,
         'PRUEBA_LOTE' => $lote->id,
@@ -73,6 +122,13 @@ $lanzar = function (string $accion) use ($lote, $usuario, $animal, $nuevoId, $nu
         'PRUEBA_ANIMAL' => $animal->id,
         'PRUEBA_NUEVO' => $nuevoId,
         'PRUEBA_CODIGO' => $nuevoCodigo,
+        'PRUEBA_CARGA' => $cargaId,
+        'PRUEBA_CODIGO_CARGA' => $cargaCodigo,
+        // Escenario 6: las filas de la carga de la persona 2, ya preparadas.
+        'PRUEBA_FILAS_CARGA' => json_encode([
+            $filaCarga(2, $soloDosId, $soloDosCodigo),
+            $filaCarga(3, $comunId2, $comunCodigo),
+        ]),
     ]);
     $script = str_replace('\\', '/', __DIR__).'/concurrencia-lotes-hijo.php';
     $proceso = proc_open(
@@ -90,13 +146,14 @@ $lanzar = function (string $accion) use ($lote, $usuario, $animal, $nuevoId, $nu
  * ¿Está la persona 2 esperando el bloqueo? Se pregunta hasta 20 s.
  * Sin el permiso PROCESS, PROCESSLIST muestra solo las conexiones del mismo
  * usuario de la base de datos, que es el que usa la persona 2: se busca otra
- * conexión con una consulta "for update" que lleva al menos 1 s sin terminar.
+ * conexión con una consulta "for update" (o la que se indique) que lleva al
+ * menos 1 s sin terminar.
  */
-$esperandoBloqueo = function (): bool {
+$esperandoBloqueo = function (string $consulta = '%for update%'): bool {
     for ($i = 0; $i < 40; $i++) {
         $esperando = DB::table('information_schema.PROCESSLIST')
             ->where('ID', '!=', DB::raw('CONNECTION_ID()'))
-            ->where('INFO', 'like', '%for update%')
+            ->where('INFO', 'like', $consulta)
             ->where('TIME', '>=', 1)
             ->count();
         if ($esperando > 0) {
@@ -196,14 +253,57 @@ try {
     echo '   Persona 2 al editar: '.$resultado.PHP_EOL;
     echo '   Respuesta clara: '.$respuestaLimpia($resultado).PHP_EOL;
     echo '   Final: '.$resultadoFinal().PHP_EOL;
+
+    // Escenario 5: persona 1 ARCHIVA el lote; persona 2 CONFIRMA una carga
+    // desde una hoja de cálculo con una fila en ese lote. La carga tiene que
+    // esperar al bloqueo, ver el lote ya archivado y rechazarse entera con el
+    // error de la fila (422), sin guardar el animal.
+    $empezarArchivado();
+
+    [$proceso, $tuberias] = $lanzar('cargar');
+    echo '5. Persona 2 esperando el bloqueo del lote: '.($esperandoBloqueo() ? 'sí' : 'NO').PHP_EOL;
+    DB::commit();
+
+    $resultado = $terminar($proceso, $tuberias);
+    $cargado = Animal::whereKey($cargaId)->exists();
+    echo '   Persona 2 al cargar: '.$resultado.PHP_EOL;
+    echo '   Respuesta clara: '.$respuestaLimpia($resultado).PHP_EOL;
+    echo '   Animal de la carga guardado: '.($cargado ? 'sí → FALLO' : 'no → OK').PHP_EOL;
+    echo '   Final: '.$resultadoFinal().PHP_EOL;
+
+    // Escenario 6: persona 1 CONFIRMA una carga con el crotal común y la
+    // deja a medias (animales creados, transacción sin terminar); persona 2
+    // CONFIRMA a la vez otra carga con el mismo crotal, por la API. La
+    // persona 2 tiene que esperar a que la 1 termine (el índice único del
+    // crotal la frena al insertarlo) y después recibir un 409 sin guardar
+    // nada; la carga de la persona 1 queda entera.
+    DB::beginTransaction();
+    app(CargaCenso::class)->importar([
+        $filaCarga(2, $comunId1, $comunCodigo),
+        $filaCarga(3, $soloUnoId, $soloUnoCodigo),
+    ], $usuario);
+
+    [$proceso, $tuberias] = $lanzar('cargar-api');
+    echo '6. Persona 2 esperando al guardar el crotal común: '.($esperandoBloqueo('insert into `animales`%') ? 'sí' : 'NO').PHP_EOL;
+    DB::commit();
+
+    $resultado = $terminar($proceso, $tuberias);
+    $comun = Animal::where('codigo_oficial', $comunCodigo)->pluck('id');
+    $deLaUno = Animal::whereKey([$comunId1, $soloUnoId])->count();
+    $deLaDos = Animal::whereKey([$comunId2, $soloDosId])->count();
+    echo '   Persona 2 al cargar: '.$resultado.PHP_EOL;
+    echo '   Respuesta clara: '.(str_contains($resultado, 'rechazado (409') ? 'sí → OK' : 'NO → FALLO').PHP_EOL;
+    echo "   Final: crotal común guardado {$comun->count()} vez/veces; carga de la persona 1: $deLaUno de 2 animales; de la persona 2: $deLaDos de 2 → "
+        .($comun->all() === [$comunId1] && $deLaUno === 2 && $deLaDos === 0 ? 'OK' : 'FALLO').PHP_EOL;
 } finally {
     while (DB::transactionLevel() > 0) {
         DB::rollBack();
     }
 
-    // Limpieza: solo lo creado aquí, en el orden que permiten las claves. El
-    // animal del escenario 3 solo existe si la persona 2 llegó a crearlo.
-    $ids = [$animal->id, $nuevoId];
+    // Limpieza: solo lo creado aquí, en el orden que permiten las claves. Los
+    // animales de los escenarios 3 y 5, y los de la persona 2 en el 6, solo
+    // existen si la persona 2 llegó a crearlos.
+    $ids = [$animal->id, $nuevoId, $cargaId, $comunId1, $soloUnoId, $comunId2, $soloDosId];
     $borrados = MovimientoLote::whereIn('animal_id', $ids)->delete();
     $animales = Animal::whereKey($ids)->delete();
     $lote->delete();

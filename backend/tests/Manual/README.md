@@ -12,8 +12,12 @@ Que dos personas que actúan a la vez nunca dejan un lote **archivado con animal
 2. Una persona está archivando un lote y otra intenta mover un animal a él: mover espera y, al final, se rechaza.
 3. Una persona está archivando un lote y otra **da de alta un animal en ese lote** desde el formulario: el alta espera y, al final, se rechaza con un 422 y el mensaje "No se puede asignar un animal a un lote archivado".
 4. Una persona está archivando un lote y otra **edita un animal para ponerlo en ese lote**: igual que el 3.
+5. Una persona está archivando un lote y otra **confirma una carga desde una hoja de cálculo** con una fila en ese lote: la carga espera y, al final, se rechaza entera con el error de la fila ("Ese lote está archivado", un 422), sin guardar el animal.
+6. Dos personas **confirman a la vez dos cargas con un crotal nuevo en común** (este no va de lotes). La primera se guarda entera; la segunda espera a que termine la primera, recibe un 409 con el mensaje "El censo ha cambiado mientras se cargaba. Vuelve a comprobar el archivo" y no guarda nada, ni siquiera la fila que había creado antes de llegar al crotal común.
 
-En los escenarios 3 y 4, la persona 2 hace la petición **a la API de verdad** (rutas, validación y `AnimalController`), con la sesión del usuario de prueba, y el script comprueba también la respuesta: tiene que ser un 422 con su mensaje, nunca un error 500 de la base de datos. Ahí la persona 1 archiva con el servicio `CambiosLote` de verdad, dentro de una transacción que el script deja abierta.
+En el escenario 5, la persona 2 usa el servicio `CargaCenso` (el mismo que usa la API de la carga) y el script traduce el resultado a la respuesta que daría la API: 422 si una fila tiene errores, 409 si el censo cambió y 500 si es un fallo.
+
+En los escenarios 3, 4 y 6, la persona 2 hace la petición **a la API de verdad** (rutas, validación y `AnimalController`), con la sesión del usuario de prueba, y el script comprueba también la respuesta: tiene que ser un 422 con su mensaje, nunca un error 500 de la base de datos. En los escenarios 3 y 4, la persona 1 archiva con el servicio `CambiosLote` de verdad, dentro de una transacción que el script deja abierta. En el 6, la persona 1 confirma su carga con el servicio `CargaCenso`, también dentro de una transacción abierta: sus animales están creados pero aún no guardados del todo, y el índice único del crotal hace esperar a la persona 2 cuando intenta insertar el mismo.
 
 Las pruebas automáticas usan SQLite, que ignora los bloqueos (`lockForUpdate()`), así que esto solo se puede comprobar en MariaDB. El script lanza un segundo proceso de PHP (`concurrencia-lotes-hijo.php`) para que las dos operaciones ocurran a la vez de verdad.
 
@@ -42,14 +46,24 @@ Tarda unos segundos. El resultado correcto es:
    Persona 2 al editar: RESULTADO: rechazado (422: No se puede asignar un animal a un lote archivado.)
    Respuesta clara: sí → OK
    Final: lote archivado con 0 animal(es) activo(s) → OK
+5. Persona 2 esperando el bloqueo del lote: sí
+   Persona 2 al cargar: RESULTADO: rechazado (422: Ese lote está archivado.)
+   Respuesta clara: sí → OK
+   Animal de la carga guardado: no → OK
+   Final: lote archivado con 0 animal(es) activo(s) → OK
+6. Persona 2 esperando al guardar el crotal común: sí
+   Persona 2 al cargar: RESULTADO: rechazado (409: El censo ha cambiado mientras se cargaba. Vuelve a comprobar el archivo.)
+   Respuesta clara: sí → OK
+   Final: crotal común guardado 1 vez/veces; carga de la persona 1: 2 de 2 animales; de la persona 2: 0 de 2 → OK
 ```
 
 Solo se ejecuta si `APP_ENV=local` y la conexión es MariaDB o MySQL. Usa la conexión del `.env`; no lleva credenciales escritas.
 
 ### Qué crea y qué borra
 
-- Crea **un usuario** (`prueba_concurrencia_xxxxxx`), **un lote** (`Lote prueba concurrencia xxxxxx`) y **un animal** de prueba (crotal `ES00009…`, de la factoría), y los movimientos de lote de ese animal. El animal que la persona 2 intenta dar de alta en el escenario 3 (con un crotal `ES00009…` que no existe) solo se guarda si algo va mal.
-- Al terminar, también si algo falla, borra **solo eso**: los movimientos de esos dos animales, los animales que existan, el lote y el usuario. No toca ningún otro dato.
+- Crea **un usuario** (`prueba_concurrencia_xxxxxx`), **un lote** (`Lote prueba concurrencia xxxxxx`) y **un animal** de prueba (crotal `ES00009…`, de la factoría), y los movimientos de lote de ese animal. Los animales que la persona 2 intenta dar de alta en el escenario 3 y cargar en el 5 (cada uno con un crotal `ES00009…` que no existe) solo se guardan si algo va mal.
+- En el escenario 6, la carga de la persona 1 crea **dos animales** (crotales `ES00009…` que no existen). Los dos de la carga de la persona 2 solo se guardan si algo va mal.
+- Al terminar, también si algo falla, borra **solo eso**, buscándolo por su identificador: los movimientos de esos animales, los animales que existan, el lote y el usuario. No toca ningún otro dato.
 
 ### Contrapruebas (para ver que la comprobación detecta el error)
 
@@ -73,9 +87,32 @@ Haz cada una por separado y **deja el código como estaba** al terminar.
 2. Ejecuta el script. Los escenarios 3 y 4 deben terminar con `RESULTADO: error (500: … 1020 Record has changed since last read …)` y `Respuesta clara: NO → FALLO`. El lote sigue bien (`Final: … → OK`) porque `CambiosLote` lo bloquea después, pero la persona recibe un error 500 en lugar del mensaje.
 3. **Vuelve a poner `->lockForUpdate()`** y ejecuta el script otra vez para confirmar que todo sale `OK`.
 
+**C. Sin bloquear los lotes al principio de la carga.**
+
+1. En `app/Servicios/CargaCenso/CargaCenso.php`, en el método `importar()`, quita `->lockForUpdate()` del paso 1:
+   ```php
+   $lotes = $idsLotes === [] ? collect() : Lote::whereKey($idsLotes)
+       ->orderBy('id')
+       ->get()
+       ->keyBy('id');
+   ```
+2. Ejecuta el script. El escenario 5 debe terminar con `RESULTADO: error (500: … 1020 Record has changed since last read in table 'lotes' …)` y `Respuesta clara: NO → FALLO`. Sin el bloqueo, la carga lee el lote como activo, no ve el error, y choca con el archivado más tarde, cuando `CambiosLote` bloquea el lote para meter al animal. El lote sigue bien (`Final: … → OK`) gracias a `CambiosLote`, pero la persona recibe un error 500 en lugar del error de la fila.
+3. **Vuelve a poner `->lockForUpdate()`** y ejecuta el script otra vez para confirmar que todo sale `OK`.
+
+**D. Sin convertir el crotal repetido en un 409 en la carga.**
+
+1. En `app/Servicios/CargaCenso/CargaCenso.php`, al final de `importar()`, en el `catch (UniqueConstraintViolationException $e)`, cambia `throw new CensoCambiado($e);` por:
+   ```php
+   throw $e;
+   ```
+2. Ejecuta el script. El escenario 6 debe terminar con `RESULTADO: error (500: … 1062 Duplicate entry …)` y `Respuesta clara: NO → FALLO`. Los datos siguen bien (`Final: … → OK`), porque el **índice único del crotal** no deja guardar el repetido y la transacción deshace toda la carga de la persona 2; pero la persona recibe un error 500 en lugar del aviso de que el censo ha cambiado.
+3. **Vuelve a poner `throw new CensoCambiado($e);`** y ejecuta el script otra vez para confirmar que todo sale `OK`.
+
 ### Lo que enseñó esta comprobación
 
 Antes, el alta y la edición leían el lote de destino (`Lote::findOrFail`) **sin bloquearlo** dentro de la transacción, y después `CambiosLote` lo bloqueaba. Esa primera lectura normal fija lo que la transacción ve (en MariaDB 11.6 o posterior, ver la sección de bajas); si otra persona archivaba el lote entre medias, el bloqueo posterior fallaba con el error 1020 y la API respondía 500. Además, la edición guardaba el animal (que bloquea su fila) antes de bloquear el lote, al revés que `CambiosLote` (primero el lote, después los animales), lo que podía acabar en un *deadlock*. Ahora lo primero de la transacción es bloquear el lote de destino.
+
+En el escenario 6, MariaDB responde al crotal repetido con el error 1062 (duplicado) y no con el 1020, aunque la persona 2 ya había leído el censo antes: la comprobación del índice único al insertar espera a que la otra transacción termine y después ve el crotal ya guardado. Ese error es el que la carga convierte en 409.
 
 ## Concurrencia de bajas (`concurrencia-bajas.php`)
 

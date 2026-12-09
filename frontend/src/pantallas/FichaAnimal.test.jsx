@@ -691,6 +691,7 @@ describe('Bajas en la ficha', () => {
       animal({
         origen: 'comprada',
         fecha_compra: '2025-04-02',
+        precision_compra: 'exacta',
         procedencia: 'Procedencia de prueba',
       }),
     )
@@ -701,6 +702,30 @@ describe('Bajas en la ficha', () => {
     expect(dato('Compra')).toHaveTextContent('02/04/2025')
     expect(dato('Procedencia')).toHaveTextContent('Procedencia de prueba')
   })
+
+  it.each([
+    ['2023-06-01', 'mes', '06/2023 (aprox.)'],
+    ['2023-01-01', 'anio', '2023 (aprox.)'],
+    [null, null, '—'],
+  ])(
+    'compra %s con precisión %s: se muestra "%s"',
+    async (fecha, precision, texto) => {
+      obtenerAnimal.mockResolvedValue(
+        animal({
+          origen: 'comprada',
+          fecha_compra: fecha,
+          precision_compra: precision,
+          procedencia: null,
+        }),
+      )
+      pintar()
+      await titulo()
+
+      expect(dato('Compra')).toHaveTextContent(texto)
+      expect(dato('Compra')).not.toHaveTextContent('Desconocida')
+      expect(dato('Procedencia')).toHaveTextContent('—')
+    },
+  )
 
   it('un animal nacido en la explotación no tiene datos de compra', async () => {
     obtenerAnimal.mockResolvedValue(animal())

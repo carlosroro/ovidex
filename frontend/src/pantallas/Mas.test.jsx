@@ -36,6 +36,21 @@ describe('Más', () => {
     ).toBeInTheDocument()
   })
 
+  it('enlaza con Cargar desde Excel, Ajustes y Estado de la conexión', () => {
+    pintarMas()
+
+    expect(
+      screen.getByRole('link', { name: /Cargar desde Excel/ }),
+    ).toHaveAttribute('href', '/mas/carga')
+    expect(screen.getByRole('link', { name: /Ajustes/ })).toHaveAttribute(
+      'href',
+      '/mas/ajustes',
+    )
+    expect(
+      screen.getByRole('link', { name: /Estado de la conexión/ }),
+    ).toHaveAttribute('href', '/mas/estado')
+  })
+
   // Que después se muestre el login lo comprueba flujoSesion.test.jsx,
   // con la sesión y las rutas reales
   it('"Cerrar sesión" cierra la sesión sin mostrar errores', async () => {

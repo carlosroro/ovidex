@@ -177,6 +177,8 @@ class CensoPruebaSeederTest extends TestCase
 
         $comprados->each(function (Animal $animal) {
             $this->assertNotNull($animal->fecha_compra, "Sin fecha de compra en {$animal->codigo_oficial}");
+            $this->assertNotNull($animal->precision_compra, "Sin precisión de compra en {$animal->codigo_oficial}");
+            $this->assertNotSame(PrecisionFecha::Desconocida, $animal->precision_compra);
             $this->assertSame('Procedencia de prueba', $animal->procedencia);
             $this->assertTrue($animal->fecha_compra->lte(today()), "Compra futura en {$animal->codigo_oficial}");
 
@@ -189,6 +191,10 @@ class CensoPruebaSeederTest extends TestCase
                 );
             }
         });
+
+        // Alguna compra aproximada, para ver cómo se muestran en la app.
+        $this->assertTrue($comprados->contains('precision_compra', PrecisionFecha::Mes));
+        $this->assertTrue($comprados->contains('precision_compra', PrecisionFecha::Anio));
 
         $this->assertSame(0, Animal::where('origen', '!=', Origen::Comprada)
             ->where(fn ($q) => $q->whereNotNull('fecha_compra')->orWhereNotNull('procedencia'))

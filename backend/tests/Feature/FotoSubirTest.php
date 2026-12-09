@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\EstadoAnimal;
 use App\Enums\TipoFoto;
+use App\Http\Requests\SubirFotoRequest;
 use App\Models\Animal;
 use App\Models\Foto;
 use App\Models\User;
@@ -150,7 +151,9 @@ class FotoSubirTest extends TestCase
 
     public function test_imagen_demasiado_grande(): void
     {
-        $datos = $this->datosFoto(['foto' => UploadedFile::fake()->image('foto.jpg', 4000, 3000)]);
+        // Un píxel más ancha que el máximo, y estrecha: una imagen de
+        // 4000 × 3000 ocuparía unos 48 MB de memoria al fabricarla.
+        $datos = $this->datosFoto(['foto' => UploadedFile::fake()->image('foto.jpg', SubirFotoRequest::FOTO_MAX_PX + 1, 100)]);
 
         $this->subirFoto($this->oveja, $datos)
             ->assertUnprocessable()

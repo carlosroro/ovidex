@@ -68,8 +68,8 @@ export function formatearFecha(texto) {
 }
 
 /*
- * Fecha según lo que se sabe de ella (su precisión), para el nacimiento o la
- * baja:
+ * Fecha según lo que se sabe de ella (su precisión), para el nacimiento, la
+ * compra o la baja:
  * - exacta: "14/03/2021"
  * - mes: "03/2021 (aprox.)"
  * - anio: "2021 (aprox.)"

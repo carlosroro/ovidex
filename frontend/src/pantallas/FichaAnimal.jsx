@@ -37,6 +37,7 @@ import { formatearCrotal } from '../utilidades/crotal.js'
 import {
   calcularEdad,
   formatearFecha,
+  formatearFechaConPrecision,
   formatearNacimiento,
 } from '../utilidades/fechas.js'
 import {
@@ -424,11 +425,20 @@ function PestanaDatos({ animal, estadoNavegacion, galeria }) {
     'Sin lote'
   )
 
-  // Datos de compra: solo en los comprados (con un guion si no se saben)
+  // Datos de compra: solo en los comprados (con un guion si no se saben). La
+  // compra se muestra como el nacimiento ("06/2023 (aprox.)")
   const compra =
     animal.origen === 'comprada'
       ? [
-          ['Compra', formatearFecha(animal.fecha_compra) || '—'],
+          [
+            'Compra',
+            animal.fecha_compra
+              ? formatearFechaConPrecision(
+                  animal.fecha_compra,
+                  animal.precision_compra ?? 'exacta',
+                )
+              : '—',
+          ],
           ['Procedencia', animal.procedencia || '—'],
         ]
       : []

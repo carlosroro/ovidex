@@ -45,6 +45,16 @@ class Lote extends Model
     }
 
     /**
+     * Nombre tal como se guarda: "  Lote   A " → "Lote A". \s cubre
+     * espacios, tabuladores y saltos de línea, y \x{00A0} el "espacio duro"
+     * que a veces llega al pegar. La unicidad no distingue mayúsculas.
+     */
+    public static function normalizarNombre(string $nombre): string
+    {
+        return trim(preg_replace('/[\s\x{00A0}]+/u', ' ', $nombre));
+    }
+
+    /**
      * ¿Se le pueden asignar animales?
      */
     public function estaActivo(): bool

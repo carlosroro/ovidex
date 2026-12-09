@@ -35,13 +35,15 @@ const ETIQUETAS = { fecha: 'Fecha', mes: 'Mes', anio: 'Año' }
  * mes y año, solo el año o, si se ofrece, desconocida) y después aparecen
  * los campos de esa precisión.
  *
- * Lo usan el nacimiento del formulario del animal y la fecha de la baja.
+ * Lo usan el nacimiento y la compra del formulario del animal y la fecha de
+ * la baja.
  * Las conversiones y la comprobación están en utilidades/fechaPrecision.js.
  *
  * - leyenda: título del grupo de precisión ("Fecha de nacimiento").
  * - valor: { precision, fecha, mes, anio } (ver fechaPrecision.js).
  * - alCambiar(cambios): recibe solo lo que cambia, por ejemplo { anio }.
- * - conDesconocida: si se ofrece "Desconocida" (la baja no la ofrece).
+ * - conDesconocida: si se ofrece "Desconocida" (la baja no la ofrece; la
+ *   compra, solo cuando no es obligatoria).
  * - etiquetas: { fecha, mes, anio }, por si hay dos fechas en la misma
  *   pantalla y hay que distinguirlas ("Año de la baja").
  * - error: mensaje de error de la fecha. errorPrecision: el de la precisión.

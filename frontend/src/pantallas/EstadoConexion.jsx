@@ -3,9 +3,7 @@ import { RefreshCw } from 'lucide-react'
 import Aviso from '../componentes/Aviso.jsx'
 import Boton from '../componentes/Boton.jsx'
 import CabeceraPantalla from '../componentes/CabeceraPantalla.jsx'
-
-// Tiempo máximo de espera de la API antes de darla por caída
-const ESPERA_MAXIMA_MS = 8000
+import { consultarEstado } from '../api/estado.js'
 
 // Texto y variante de Aviso de cada estado
 const MENSAJES = {
@@ -29,26 +27,6 @@ const MENSAJES = {
     titulo: 'La base de datos no responde',
     detalle: 'La API funciona, pero no llega a la base de datos.',
   },
-}
-
-// Llama a /api/estado y traduce la respuesta a uno de los estados de MENSAJES
-async function consultarEstado(signal) {
-  try {
-    const respuesta = await fetch('/api/estado', {
-      headers: { Accept: 'application/json' },
-      signal: AbortSignal.any([signal, AbortSignal.timeout(ESPERA_MAXIMA_MS)]),
-    })
-    const datos = await respuesta.json()
-
-    if (datos.api === 'ok' && datos.base_datos === 'ok') return 'ok'
-    if (datos.api === 'ok' && datos.base_datos === 'error') {
-      return 'sin-base-datos'
-    }
-    return 'sin-api'
-  } catch {
-    // Error de red, tiempo agotado o respuesta que no es JSON
-    return 'sin-api'
-  }
 }
 
 function EstadoConexion() {

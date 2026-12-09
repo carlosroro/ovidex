@@ -100,7 +100,7 @@ class BajasPruebaSeederTest extends TestCase
             $this->assertTrue($baja->fecha->lte(today()), "Baja futura de {$animal->codigo_oficial}");
 
             $nacimiento = FechaAproximada::desde($animal->fecha_nacimiento, $animal->precision_nacimiento);
-            $compra = FechaAproximada::desde($animal->fecha_compra);
+            $compra = FechaAproximada::desde($animal->fecha_compra, $animal->precision_compra);
             $this->assertFalse($nacimiento !== null && $fecha->esSeguroAnteriorA($nacimiento), "Baja antes del nacimiento de {$animal->codigo_oficial}");
             $this->assertFalse($compra !== null && $fecha->esSeguroAnteriorA($compra), "Baja antes de la compra de {$animal->codigo_oficial}");
 

@@ -26,6 +26,7 @@ Aplicación web (PWA) para la gestión de una explotación ovina: censo de anima
 - Windows. Los comandos de terminal son de PowerShell.
 - Laravel y React se ejecutan directamente en Windows (PHP, Composer y Node instalados).
 - Docker solo para la base de datos (MariaDB y Adminer), con Docker Compose y nombre de proyecto `ovidex-dev`.
+- Las pruebas del frontend se lanzan siempre con `npm test` (que usa `scripts/vitest.mjs`), nunca con `npx vitest` directamente: si la carpeta se abre como `c:\` (unidad en minúscula), Vitest carga archivos dos veces y todas las pruebas fallan con "failed to find the current suite".
 
 ## Docker: no afectar a otros proyectos
 

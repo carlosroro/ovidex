@@ -45,6 +45,8 @@ class AnimalResource extends JsonResource
             'precision_nacimiento' => $this->precision_nacimiento->value,
             'origen' => $this->origen?->value,
             'fecha_compra' => $this->fecha_compra?->toDateString(),
+            // exacta | mes | anio; null si no hay fecha de compra.
+            'precision_compra' => $this->precision_compra?->value,
             'procedencia' => $this->procedencia,
             'estado' => $this->estado->value,
             'notas' => $this->notas,
