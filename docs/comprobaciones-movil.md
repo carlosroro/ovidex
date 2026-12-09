@@ -40,3 +40,14 @@ Cambio de OpenSpec `altas-bajas`. Desde el PC se probó con el modo dispositivo 
 - [ ] **Uso con el dedo**: el botón rojo "Dar de baja" del final de la ficha no se pulsa sin querer al desplazarse, las siete causas de muerte se eligen sin tocar la de al lado, y los botones "Corregir" y "Anular baja" del bloque "De baja" tienen tamaño suficiente.
 - [ ] **Zona de la barra de gestos**: los botones del final del formulario de baja y del alta histórica no quedan tapados por la barra inferior ni por la barra de gestos.
 - [ ] **Botón o gesto atrás del sistema** (Android): con el diálogo "¿Anular la baja?" abierto, el gesto atrás lo cierra sin anular; tras dar de baja o anular, atrás no vuelve al formulario ya enviado; tras abrir "Baja" desde el menú "Registrar", atrás vuelve a la pantalla anterior.
+
+## Carga desde una hoja de cálculo
+
+Cambio de OpenSpec `carga-excel`. Desde el PC se prueba en el navegador, en modo claro y oscuro, con archivos inventados (`.xlsx` y `.csv`) (tareas 11.3 y 11.4); la plantilla se abrió en LibreOffice Calc (tarea 11.2).
+
+- [ ] **Elegir el archivo**: "Elegir archivo" abre el selector del móvil y deja elegir un `.xlsx` o un `.csv` guardado en el móvil o en la nube; los demás archivos aparecen desactivados o dan el aviso de formato.
+- [ ] **Descargar la plantilla**: "Descargar plantilla" la guarda en las descargas del móvil (en iPhone, Safari puede mostrar antes una vista previa con el botón de descargar) y se abre con la hoja de cálculo del móvil.
+- [ ] **Rendimiento**: leer y comprobar un archivo de unas 2000 filas no deja la pantalla colgada, y la vista previa con el filtro "Todas" se desplaza con fluidez.
+- [ ] **Uso con el dedo**: el filtro "Con errores · Se omiten · Todas", los errores largos de cada fila y los botones "Cargar N animales" y "Elegir otro archivo" se leen y se pulsan bien; el botón de cargar no queda tapado por la barra inferior ni por la barra de gestos.
+- [ ] **Sin conexión**: con la app ya abierta, apaga la wifi, sal a Más y vuelve a entrar en la carga (sin recargar la app: al recargar sin conexión sale el aviso general de la app, no el de esta pantalla). La pantalla avisa de que la carga necesita conexión y no deja elegir archivo; al volver la wifi, "Volver a comprobar la conexión" lo permite. Con la app instalada como PWA, la pantalla se abre también sin conexión (se descarga aparte del resto de la app: comprobar que queda guardada).
+- [ ] **Botón o gesto atrás del sistema** (Android): en la vista previa o tras terminar la carga, atrás vuelve a Más sin repetir la carga.

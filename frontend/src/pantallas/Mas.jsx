@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { LogOut, Settings, Wifi } from 'lucide-react'
+import { FileSpreadsheet, LogOut, Settings, Wifi } from 'lucide-react'
 import Aviso from '../componentes/Aviso.jsx'
 import Boton from '../componentes/Boton.jsx'
 import CabeceraPantalla from '../componentes/CabeceraPantalla.jsx'
@@ -9,6 +9,12 @@ import './Mas.css'
 
 // Opciones de la sección Más. Para añadir una, basta con una línea nueva.
 const OPCIONES = [
+  {
+    to: '/mas/carga',
+    icono: FileSpreadsheet,
+    titulo: 'Cargar desde Excel',
+    detalle: 'Da de alta muchos animales a la vez',
+  },
   {
     to: '/mas/ajustes',
     icono: Settings,

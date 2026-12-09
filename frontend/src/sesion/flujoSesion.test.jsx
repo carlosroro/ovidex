@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -19,8 +19,13 @@ function respuesta(estado, datos) {
 function pintarApp(ruta, ...respuestas) {
   // Con la cookie CSRF ya puesta, el cliente no la pide antes de cada POST
   document.cookie = 'XSRF-TOKEN=token-de-prueba; path=/'
+  // Las respuestas, en orden; o una función que responde según la ruta
   const falso = vi.fn()
-  respuestas.forEach((r) => falso.mockResolvedValueOnce(r))
+  if (typeof respuestas[0] === 'function') {
+    falso.mockImplementation(respuestas[0])
+  } else {
+    respuestas.forEach((r) => falso.mockResolvedValueOnce(r))
+  }
   vi.stubGlobal('fetch', falso)
 
   render(
@@ -49,6 +54,38 @@ afterEach(() => {
 })
 
 describe('flujo de sesión', () => {
+  it('con sesión, recargar /mas/carga muestra la carga con "Más" destacado', async () => {
+    // Respuestas según la ruta: la pantalla pide también los lotes y el
+    // estado de la conexión, en un orden que no importa
+    pintarApp('/mas/carga', async (ruta) => {
+      if (ruta === '/api/usuario') return respuesta(200, USUARIO)
+      if (ruta === '/api/estado') {
+        return respuesta(200, { api: 'ok', base_datos: 'ok' })
+      }
+      return respuesta(200, { data: [] })
+    })
+
+    // La pantalla se descarga aparte (lazy) con las librerías de hojas de
+    // cálculo: la primera vez puede tardar más del segundo de espera normal
+    expect(
+      await screen.findByRole(
+        'heading',
+        { level: 1, name: 'Cargar desde Excel' },
+        { timeout: 5000 },
+      ),
+    ).toBeInTheDocument()
+    const barra = screen.getByRole('navigation', {
+      name: 'Navegación principal',
+    })
+    expect(within(barra).getByRole('link', { name: /Más/ })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+    expect(
+      await screen.findByRole('button', { name: 'Elegir archivo' }),
+    ).toBeEnabled()
+  })
+
   it('sin sesión, abrir una sección lleva al login y, tras entrar, a esa sección', async () => {
     pintarApp('/rebano', respuesta(401), respuesta(200, USUARIO))
 

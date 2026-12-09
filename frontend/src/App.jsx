@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { Route, Routes } from 'react-router'
 import CensoProvider from './censo/CensoProvider.jsx'
 import Marco from './componentes/Marco.jsx'
@@ -18,6 +19,10 @@ import PantallaLote from './pantallas/PantallaLote.jsx'
 import Rebano from './pantallas/Rebano.jsx'
 import RecorridoSinFotos from './pantallas/RecorridoSinFotos.jsx'
 import RutaProtegida from './sesion/RutaProtegida.jsx'
+
+// La carga desde Excel se descarga solo al entrar en ella: lleva las
+// librerías de hojas de cálculo (unos 115 kB), que el resto de la app no usa
+const CargaCenso = lazy(() => import('./pantallas/CargaCenso.jsx'))
 
 /*
  * Rutas de la app.
@@ -68,6 +73,14 @@ function App() {
           <Route path="almacen" element={<Almacen />} />
           <Route path="mas">
             <Route index element={<Mas />} />
+            <Route
+              path="carga"
+              element={
+                <Suspense fallback={<p role="status">Cargando…</p>}>
+                  <CargaCenso />
+                </Suspense>
+              }
+            />
             <Route path="ajustes" element={<Ajustes />} />
             <Route path="estado" element={<EstadoConexion />} />
           </Route>

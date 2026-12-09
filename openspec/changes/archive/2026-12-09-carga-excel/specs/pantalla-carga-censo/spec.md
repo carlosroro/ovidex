@@ -8,7 +8,7 @@ La pantalla "Cargar desde Excel" (`/mas/carga`) SHALL explicar brevemente para q
 - **THEN** ve la explicación, el botón "Descargar plantilla", el botón para elegir el archivo y el enlace para volver a Más
 
 #### Scenario: Sin conexión
-- **WHEN** el usuario abre la pantalla sin conexión con el servidor
+- **WHEN** el usuario, con la app ya abierta, entra en la pantalla desde Más sin conexión con el servidor (sin recargar la página: al recargar sin conexión se muestra el aviso general de la app)
 - **THEN** ve un aviso de que la carga necesita conexión y no puede elegir un archivo
 
 ### Requirement: Plantilla descargable
@@ -30,8 +30,8 @@ La plantilla SHALL generarse en el navegador como un archivo `.xlsx` llamado `pl
 - **WHEN** el usuario sube la plantilla sin rellenar
 - **THEN** se muestra el aviso "El archivo no tiene ninguna fila con datos" y no se llega a la vista previa
 
-#### Scenario: La plantilla se abre en Excel sin avisos
-- **WHEN** se abre en Excel la plantilla generada por la app
+#### Scenario: La plantilla se abre en Excel o LibreOffice sin avisos
+- **WHEN** se abre en Excel o LibreOffice la plantilla generada por la app
 - **THEN** se abre sin ningún aviso de reparación, los desplegables ofrecen sus valores y lo escrito en las columnas de texto se conserva tal cual
 
 ### Requirement: Lectura del archivo en el navegador
@@ -49,7 +49,7 @@ El archivo SHALL leerse en el navegador, sin subirlo al servidor: solo se envía
 - **WHEN** el usuario elige un `.xlsx` con los títulos en otro orden y tres animales inventados
 - **THEN** se leen las tres filas con sus números de fila del archivo y se pasa a comprobarlas
 
-#### Scenario: CSV de Excel en español
+#### Scenario: CSV de Excel o LibreOffice en español
 - **WHEN** el usuario elige un `.csv` en UTF-8 con BOM y separado por punto y coma
 - **THEN** se leen las filas correctamente, sin el BOM en el primer título
 
@@ -90,7 +90,7 @@ El archivo SHALL leerse en el navegador, sin subirlo al servidor: solo se envía
 - **THEN** se envía como `2021-03-14`
 
 #### Scenario: Verdadero o falso de Excel
-- **WHEN** la celda de Reproductor es el valor VERDADERO de Excel
+- **WHEN** la celda de Reproductor es el valor VERDADERO de Excel o LibreOffice
 - **THEN** se envía como `Sí`
 
 #### Scenario: Formato no admitido

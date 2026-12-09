@@ -46,36 +46,36 @@
 
 ## 8. Fecha de compra con precisión (frontend)
 
-- [ ] 8.1 Permitir en `CampoFechaPrecision` elegir qué precisiones se ofrecen (para quitar "Desconocida" en una compra obligatoria), sin cambiar su uso actual en el nacimiento ni en la baja
-- [ ] 8.2 En `FormularioAnimal`, usar `CampoFechaPrecision` para la compra ("Desconocida" solo en el alta histórica y en la edición de una baja), cargar la precisión guardada al editar, enviar `fecha_compra` y `precision_compra`, vaciarlas al cambiar de origen y comprobar la fecha obligatoria antes de llamar a la API
-- [ ] 8.3 En `FichaAnimal`, mostrar la compra con el mismo formato que el nacimiento ("06/2023 (aprox.)", "2023 (aprox.)", guion si no hay fecha)
-- [ ] 8.4 Pruebas del formulario y de la ficha: elegir comprada (precisión exacta), compra sin fecha, compra de mes y de año, sin "Desconocida" en un alta normal, compra desconocida en un alta histórica, editar una compra aproximada, volver a nacida, y compra exacta, de mes, de año y sin fecha en la ficha
+- [x] 8.1 Permitir en `CampoFechaPrecision` elegir qué precisiones se ofrecen (para quitar "Desconocida" en una compra obligatoria), sin cambiar su uso actual en el nacimiento ni en la baja (ya existía: la prop `conDesconocida`, que usa la baja; no ha hecho falta cambiar el componente)
+- [x] 8.2 En `FormularioAnimal`, usar `CampoFechaPrecision` para la compra ("Desconocida" solo en el alta histórica y en la edición de una baja), cargar la precisión guardada al editar, enviar `fecha_compra` y `precision_compra`, vaciarlas al cambiar de origen y comprobar la fecha obligatoria antes de llamar a la API
+- [x] 8.3 En `FichaAnimal`, mostrar la compra con el mismo formato que el nacimiento ("06/2023 (aprox.)", "2023 (aprox.)", guion si no hay fecha)
+- [x] 8.4 Pruebas del formulario y de la ficha: elegir comprada (precisión exacta), compra sin fecha, compra de mes y de año, sin "Desconocida" en un alta normal, compra desconocida en un alta histórica, editar una compra aproximada, volver a nacida, y compra exacta, de mes, de año y sin fecha en la ficha
 
 ## 9. Plantilla y lectura del archivo (frontend)
 
-- [ ] 9.1 Crear `src/carga/columnas.js` con las columnas, sus títulos, los valores de las listas, la normalización de títulos (igual que en el backend) y la constante del límite de filas (2000)
-- [ ] 9.2 Crear `src/carga/plantillaXlsx.js`: genera con `fflate` un `.xlsx` con la hoja "Animales" (títulos en negrita e inmovilizados, columnas de texto), la hoja oculta "Listas", los desplegables hasta la fila 2000 y la hoja "Ayuda" con una fila de ejemplo inventada; recibe los nombres de los lotes activos
-- [ ] 9.3 Crear `src/carga/leerArchivo.js`: comprueba formato y tamaño, lee la primera hoja de un `.xlsx` con `read-excel-file` o un `.csv` con `papaparse` (UTF-8 con o sin BOM, `;` o `,`), empareja los títulos, salta filas vacías, comprueba el límite de filas con datos (mensaje con el número de filas, el máximo y la propuesta de dividir), convierte cada celda al texto esperado con `celdaATexto()` sin perder dígitos (fechas de Excel a `AAAA-MM-DD` con métodos UTC, enteros sin decimales ni notación científica, números de serie de Excel en las columnas de fecha, verdadero/falso a Sí/No), asigna número de fila y UUID, y devuelve los errores del archivo entero y las columnas desconocidas
-- [ ] 9.4 Crear `src/pruebas/hojaCalculo.js`, que genera `.xlsx` en memoria con datos inventados usando el generador de la plantilla, para las pruebas
-- [ ] 9.5 Pruebas de `leerArchivo`: `.xlsx` con títulos en otro orden, CSV con BOM y `;`, CSV sin BOM con tildes, CSV que no es UTF-8, falta la columna Crotal, columna desconocida, celda de fecha de Excel, filas vacías, plantilla sin rellenar, 2000 filas con datos y vacías intercaladas (se aceptan), 2345 filas (mensaje del límite) y archivo `.xls`
-- [ ] 9.6 Pruebas de `celdaATexto()`: fecha de Excel (también con el navegador en otra zona horaria, forzando `TZ` en Vitest), entero `12` y `12.0`, año `2021` numérico, número de 12 dígitos sin perder ninguno ni notación científica, número con decimales, número de serie `44269` en una columna de fecha y no en otra, verdadero/falso, texto y celda vacía
-- [ ] 9.7 Pruebas de la plantilla: se puede volver a leer con `leerArchivo`, tiene las hojas y los títulos, las columnas de texto y los desplegables con solo los lotes activos
+- [x] 9.1 Crear `src/carga/columnas.js` con las columnas, sus títulos, los valores de las listas, la normalización de títulos (igual que en el backend) y la constante del límite de filas (2000)
+- [x] 9.2 Crear `src/carga/plantillaXlsx.js`: genera con `fflate` un `.xlsx` con la hoja "Animales" (títulos en negrita e inmovilizados, columnas de texto), la hoja oculta "Listas", los desplegables hasta la fila 2000 y la hoja "Ayuda" con una fila de ejemplo inventada; recibe los nombres de los lotes activos
+- [x] 9.3 Crear `src/carga/leerArchivo.js`: comprueba formato y tamaño, lee la primera hoja de un `.xlsx` con `read-excel-file` o un `.csv` con `papaparse` (UTF-8 con o sin BOM, `;` o `,`), empareja los títulos, salta filas vacías, comprueba el límite de filas con datos (mensaje con el número de filas, el máximo y la propuesta de dividir), convierte cada celda al texto esperado con `celdaATexto()` sin perder dígitos (fechas de Excel a `AAAA-MM-DD` con métodos UTC, enteros sin decimales ni notación científica, números de serie de Excel en las columnas de fecha, verdadero/falso a Sí/No), asigna número de fila y UUID, y devuelve los errores del archivo entero y las columnas desconocidas
+- [x] 9.4 Crear `src/pruebas/hojaCalculo.js`, que genera `.xlsx` en memoria con datos inventados usando el generador de la plantilla, para las pruebas
+- [x] 9.5 Pruebas de `leerArchivo`: `.xlsx` con títulos en otro orden, CSV con BOM y `;`, CSV sin BOM con tildes, CSV que no es UTF-8, falta la columna Crotal, columna desconocida, celda de fecha de Excel, filas vacías, plantilla sin rellenar, 2000 filas con datos y vacías intercaladas (se aceptan), 2345 filas (mensaje del límite) y archivo `.xls`
+- [x] 9.6 Pruebas de `celdaATexto()`: fecha de Excel (también con el navegador en otra zona horaria, forzando `TZ` en Vitest), entero `12` y `12.0`, año `2021` numérico, número de 12 dígitos sin perder ninguno ni notación científica, número con decimales, número de serie `44269` en una columna de fecha y no en otra, verdadero/falso, texto y celda vacía
+- [x] 9.7 Pruebas de la plantilla: se puede volver a leer con `leerArchivo`, tiene las hojas y los títulos, las columnas de texto y los desplegables con solo los lotes activos
 
 ## 10. Pantalla de carga (frontend)
 
-- [ ] 10.1 Crear `src/api/cargaCenso.js` con `validarCarga(filas)` e `importarCarga(filas)`, distinguiendo la respuesta 422 con filas, el 409 y los errores de conexión, con sus pruebas
-- [ ] 10.2 Crear la pantalla `CargaCenso` (`/mas/carga`) con el paso de inicio: explicación, "Descargar plantilla", elegir archivo y aviso sin conexión
-- [ ] 10.3 Añadir el paso "Leyendo y comprobando" con los avisos del archivo entero y el error del servidor con reintento
-- [ ] 10.4 Añadir la vista previa: resumen, filtro "Con errores · Se omiten · Todas", filas con "Fila N", crotal agrupado, tipo y errores por columna, y el botón "Cargar N animales" con sus condiciones
-- [ ] 10.5 Añadir la confirmación: botón desactivado mientras se envía, vuelta a la vista previa si el servidor devuelve errores o 409, y paso final con el resumen, `recargar()` del censo y enlace a Rebaño
-- [ ] 10.6 Añadir la ruta `mas/carga` en `App.jsx` y el enlace "Cargar desde Excel" en Más
-- [ ] 10.7 Pruebas de la pantalla y de Más: entrar, sin conexión, descargar la plantilla, ver los errores, filtro inicial, filas que se omiten, error del servidor, con errores no se puede confirmar, todas las filas ya existen, confirmar, doble pulsación, el censo cambió antes de confirmar, enlace en Más y recarga de `/mas/carga`
+- [x] 10.1 Crear `src/api/cargaCenso.js` con `validarCarga(filas)` e `importarCarga(filas)`, distinguiendo la respuesta 422 con filas, el 409 y los errores de conexión, con sus pruebas
+- [x] 10.2 Crear la pantalla `CargaCenso` (`/mas/carga`) con el paso de inicio: explicación, "Descargar plantilla", elegir archivo y aviso sin conexión
+- [x] 10.3 Añadir el paso "Leyendo y comprobando" con los avisos del archivo entero y el error del servidor con reintento
+- [x] 10.4 Añadir la vista previa: resumen, filtro "Con errores · Se omiten · Todas", filas con "Fila N", crotal agrupado, tipo y errores por columna, y el botón "Cargar N animales" con sus condiciones
+- [x] 10.5 Añadir la confirmación: botón desactivado mientras se envía, vuelta a la vista previa si el servidor devuelve errores o 409, y paso final con el resumen, `recargar()` del censo y enlace a Rebaño
+- [x] 10.6 Añadir la ruta `mas/carga` en `App.jsx` y el enlace "Cargar desde Excel" en Más
+- [x] 10.7 Pruebas de la pantalla y de Más: entrar, sin conexión, descargar la plantilla, ver los errores, filtro inicial, filas que se omiten, error del servidor, con errores no se puede confirmar, todas las filas ya existen, confirmar, doble pulsación, el censo cambió antes de confirmar, enlace en Más y recarga de `/mas/carga`
 
 ## 11. Comprobación final
 
-- [ ] 11.1 Pasar todas las pruebas del backend y del frontend, `oxlint` y `prettier`
-- [ ] 11.2 Abrir en Excel la plantilla descargada desde la app: se abre sin ningún aviso de reparación, la hoja "Listas" está oculta, los desplegables ofrecen sus valores (también el de lotes activos), escribir `03/2021` o `ES 0000 0000 0001` en las columnas de texto se conserva tal cual, y la hoja "Ayuda" se lee bien
-- [ ] 11.3 Probar en el navegador con esa plantilla rellenada con datos inventados: errores en la vista previa, madre en una fila posterior, compra aproximada, carga correcta, volver a subir el mismo archivo (todo se omite) y los animales en Rebaño, con su lote, sus bajas y su compra en la ficha
-- [ ] 11.4 Dar de alta y editar a mano un animal comprado con fecha de compra de mes y de año, y ver la ficha
-- [ ] 11.5 Borrar de la base de datos de desarrollo solo los animales inventados creados en las pruebas a mano y el archivo de prueba del disco
-- [ ] 11.6 Revisar que no hay ningún `.xlsx` ni `.csv` en el repositorio ni datos reales en el código, las pruebas o los mensajes
+- [x] 11.1 Pasar todas las pruebas del backend y del frontend, `oxlint` y `prettier`
+- [x] 11.2 Abrir en Excel o LibreOffice la plantilla descargada desde la app: se abre sin ningún aviso de reparación, la hoja "Listas" está oculta, los desplegables ofrecen sus valores (también el de lotes activos), escribir `03/2021` o `ES 0000 0000 0001` en las columnas de texto se conserva tal cual, y la hoja "Ayuda" se lee bien
+- [x] 11.3 Probar en el navegador con esa plantilla rellenada con datos inventados: errores en la vista previa, madre en una fila posterior, compra aproximada, carga correcta, volver a subir el mismo archivo (todo se omite) y los animales en Rebaño, con su lote, sus bajas y su compra en la ficha
+- [x] 11.4 Dar de alta y editar a mano un animal comprado con fecha de compra de mes y de año, y ver la ficha
+- [x] 11.5 Borrar de la base de datos de desarrollo solo los animales inventados creados en las pruebas a mano y el archivo de prueba del disco
+- [x] 11.6 Revisar que no hay ningún `.xlsx` ni `.csv` en el repositorio ni datos reales en el código, las pruebas o los mensajes

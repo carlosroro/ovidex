@@ -1,5 +1,5 @@
 /*
- * Fechas con precisión (nacimiento y baja) en los formularios.
+ * Fechas con precisión (nacimiento, compra y baja) en los formularios.
  *
  * En pantalla, una fecha con precisión se guarda como un objeto:
  *   { precision, fecha, mes, anio }

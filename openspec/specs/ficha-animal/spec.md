@@ -1,7 +1,7 @@
 # ficha-animal Specification
 
 ## Purpose
-Mostrar la ficha de un animal tipo DNI, con su código oficial destacado, sus datos principales, su lote, su madre y su padre, y pestañas para las secciones de la ficha; si está de baja, los datos de su baja con las acciones para corregirla o anularla, y si está activo, el acceso para darlo de baja.
+Mostrar la ficha de un animal tipo DNI, con su código oficial destacado, sus datos principales (incluida la compra, con la precisión con que se conoce su fecha), su lote, su madre y su padre, y pestañas para las secciones de la ficha; si está de baja, los datos de su baja con las acciones para corregirla o anularla, y si está activo, el acceso para darlo de baja.
 ## Requirements
 ### Requirement: Ficha tipo DNI
 La ficha de un animal (`/rebano/:id`) SHALL mostrar, en una tarjeta destacada: dos huecos para las fotos de cara y de costado (con la miniatura de la foto actual o, si no la hay, el texto "Sin foto", y con el funcionamiento descrito en la capacidad de fotos de la ficha), el tipo de animal, el nombre o número como encabezado principal (o los últimos 4 dígitos del crotal si no tiene), una etiqueta de estado ("Activa" o "Baja"), el código oficial agrupado (`ES 0000 0000 0001`) en un bloque destacado con el título "Código oficial", y etiquetas de sexo, edad (si se conoce), tipo de identificador electrónico (si se conoce) y reproductor (si lo es). La ficha MUST verse correctamente en modo claro y oscuro.
@@ -54,7 +54,7 @@ La ficha SHALL tener las pestañas Datos, Reproducción, Sanidad e Historial, co
 - **THEN** el foco pasa a la pestaña Reproducción y se selecciona
 
 ### Requirement: Pestaña Datos
-La pestaña Datos SHALL mostrar lote, raza, nacimiento, origen, madre y padre, con un guion cuando no hay dato, y las notas si las hay. Si el origen es comprada, MUST mostrar además la fecha de compra y la procedencia (con un guion si no se conoce); si el origen no se sabe, MUST mostrar "No consta". El nacimiento MUST mostrarse como `dd/mm/aaaa` si la precisión es exacta, como "mm/aaaa (aprox.)" si es de mes, como "aaaa (aprox.)" si es de año y como "Desconocida" si no se conoce. La madre y el padre MUST ser enlaces a sus fichas. El lote MUST ser un enlace a la pantalla del lote, seguido de "(archivado)" si el lote está archivado; si el animal no tiene lote, MUST mostrarse "Sin lote".
+La pestaña Datos SHALL mostrar lote, raza, nacimiento, origen, madre y padre, con un guion cuando no hay dato, y las notas si las hay. Si el origen es comprada, MUST mostrar además la fecha de compra y la procedencia (con un guion si no se conoce); si el origen no se sabe, MUST mostrar "No consta". El nacimiento y la compra MUST mostrarse como `dd/mm/aaaa` si la precisión es exacta, como "mm/aaaa (aprox.)" si es de mes, como "aaaa (aprox.)" si es de año, y el nacimiento como "Desconocida" si no se conoce. La madre y el padre MUST ser enlaces a sus fichas. El lote MUST ser un enlace a la pantalla del lote, seguido de "(archivado)" si el lote está archivado; si el animal no tiene lote, MUST mostrarse "Sin lote".
 
 #### Scenario: Nacimiento exacto
 - **WHEN** el animal nació el 14/03/2021 y la precisión es exacta
@@ -89,8 +89,20 @@ La pestaña Datos SHALL mostrar lote, raza, nacimiento, origen, madre y padre, c
 - **THEN** en Lote aparece el enlace al lote seguido de "(archivado)"
 
 #### Scenario: Animal comprado
-- **WHEN** el animal se compró el 01/06/2023 con la procedencia "Procedencia de prueba"
+- **WHEN** el animal se compró el 01/06/2023 con precisión exacta y la procedencia "Procedencia de prueba"
 - **THEN** la pestaña Datos muestra "Comprada", la compra "01/06/2023" y la procedencia "Procedencia de prueba"
+
+#### Scenario: Compra con precisión de mes
+- **WHEN** el animal tiene la fecha de compra 2023-06-01 con precisión de mes
+- **THEN** la compra se muestra como "06/2023 (aprox.)"
+
+#### Scenario: Compra con precisión de año
+- **WHEN** el animal tiene la fecha de compra 2023-01-01 con precisión de año
+- **THEN** la compra se muestra como "2023 (aprox.)"
+
+#### Scenario: Compra sin fecha
+- **WHEN** el animal es un alta histórica comprada sin fecha de compra
+- **THEN** en la compra aparece un guion
 
 #### Scenario: Origen sin saber
 - **WHEN** el animal es un alta histórica sin origen
