@@ -3,6 +3,7 @@
 use App\Http\Controllers\AnimalController;
 use App\Http\Controllers\BajaController;
 use App\Http\Controllers\CargaCensoController;
+use App\Http\Controllers\ConteoController;
 use App\Http\Controllers\EstadoController;
 use App\Http\Controllers\FotoController;
 use App\Http\Controllers\LoteController;
@@ -74,6 +75,20 @@ Route::middleware('auth:sanctum')->group(function () {
         ->group(function () {
             Route::put('/', 'update')->name('bajas.update');
             Route::post('/anular', 'anular')->name('bajas.anular');
+        });
+
+    // Conteo diario: guardar (POST /conteos), los que valen en un periodo
+    // (GET /conteos?desde=&hasta=) y todos los de un día (GET
+    // /conteos/2026-01-10). Un conteo guardado no se edita ni se borra (PUT y
+    // DELETE responden 405): corregirlo es guardar otro.
+    Route::controller(ConteoController::class)
+        ->prefix('conteos')
+        ->group(function () {
+            Route::post('/', 'store')->name('conteos.store');
+            Route::get('/', 'index')->name('conteos.index');
+            Route::get('/{fecha}', 'show')
+                ->where('fecha', '[0-9]{4}-[0-9]{2}-[0-9]{2}')
+                ->name('conteos.show');
         });
 
     // Carga inicial del censo desde una hoja de cálculo: validar (vista

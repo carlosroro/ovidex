@@ -182,3 +182,70 @@ En el escenario 1, la persona 2 ya no espera en el bloqueo, sino en el `insert i
 ### Lo que enseñó esta comprobación
 
 La primera versión de `anular()` leía el lote del animal **dentro** de la transacción, antes de bloquearlo. En MariaDB (11.6 o posterior, con `innodb_snapshot_isolation` activado, que es lo normal), la primera lectura normal de una transacción fija lo que esa transacción ve; si después bloquea una fila que otra persona ha cambiado desde entonces, MariaDB responde con el error 1020 ("Record has changed since last read"). En el escenario 3 eso hacía fallar la anulación con un error en lugar de sacar al animal del lote archivado. Ahora el lote se lee **antes** de abrir la transacción, y lo primero que se hace dentro es bloquear. Las pruebas automáticas (SQLite) no podían detectarlo.
+
+## Concurrencia de conteos (`concurrencia-conteos.php`)
+
+### Qué comprueba
+
+Que los conteos que llegan a la vez ni se duplican, ni se pierden, ni dan error:
+
+1. **El mismo conteo llega dos veces a la vez** (el móvil lo reenvía porque no recibió respuesta). La segunda petición espera a la primera y después responde 200, como cualquier reenvío. El conteo queda guardado una sola vez.
+2. **Dos personas cuentan el mismo lote** y sus conteos llegan a la vez. Ninguna espera a la otra, se guardan los dos y vale el contado más tarde según la hora del móvil, aunque sea el que se escribió antes en la base de datos.
+
+La "petición 1" usa el servicio `Conteos` de verdad dentro de una transacción que el script deja abierta. La "petición 2" es un segundo proceso de PHP (`concurrencia-conteos-hijo.php`) que envía el conteo **a la API de verdad** (rutas, validación y `ConteoController`), con la sesión del usuario de prueba, para comprobar también la respuesta.
+
+### Cómo se ejecuta
+
+Con la base de datos de desarrollo en marcha (`docker compose -p ovidex-dev up -d`), desde la carpeta `backend`:
+
+```powershell
+php artisan tinker --execute="require 'tests/Manual/concurrencia-conteos.php';"
+```
+
+Tarda unos segundos. El resultado correcto es:
+
+```
+1. Petición 2 esperando: sí, en «insert into `conteos` (`id`, `lote_id`,..»
+   Petición 2 al reenviar: RESULTADO: hecho (200)
+   Respuesta de reenvío (200): OK
+   Final: el conteo está guardado 1 vez/veces → OK
+2. Petición 2 esperando: no (no hace falta) → OK
+   Petición 2 al guardar: RESULTADO: hecho (201) → OK
+   Final: 2 conteos guardados; vale el de las 19:50 → OK
+```
+
+En el escenario 1 la espera es necesaria para que la comprobación valga: si sale `NO → FALLO`, las dos peticiones no han coincidido.
+
+Solo se ejecuta si `APP_ENV=local` y la conexión es MariaDB o MySQL. Usa la conexión del `.env`; no lleva credenciales escritas.
+
+### Qué crea y qué borra
+
+- Crea **un usuario** (`prueba_concurrencia_xxxxxx`), **dos lotes** (`Lote prueba concurrencia A xxxxxx` y `B xxxxxx`) y **tres conteos** con fecha de ayer.
+- Al terminar, también si algo falla, borra **solo eso**, buscándolo por su identificador: los tres conteos, los dos lotes y el usuario. No toca ningún otro dato.
+
+### Contrapruebas (para ver que la comprobación detecta el error)
+
+Haz cada una por separado y **deja el código como estaba** al terminar (vuelve a ejecutar el script para confirmar que todo sale `OK`).
+
+**A. Sin repetir la operación cuando otra petición se adelanta.** En `app/Servicios/Conteos.php`, en el método `guardar()`, cambia la condición del `catch` para que lance siempre el error:
+
+```php
+if (true) {
+    throw $e;
+}
+```
+
+El escenario 1 debe terminar con `RESULTADO: error (500: … 1020 Record has changed since last read …)` y `Respuesta de reenvío (200): FALLO`. El conteo sigue guardado una sola vez (`Final: … → OK`) gracias a la **clave primaria**, pero el móvil recibiría un error por un conteo que sí está guardado.
+
+**B. Decidir cuál vale por el orden de llegada.** En el método `comparar()`, cambia los dos `ordenado_el` por `created_at`:
+
+```php
+return [$a->created_at->getTimestamp(), $a->contado_el->getTimestamp()]
+    <=> [$b->created_at->getTimestamp(), $b->contado_el->getTimestamp()]
+```
+
+El escenario 2 debe terminar con `vale el de las 19:40 → FALLO`: ganaría el que llegó más tarde, no el que se contó más tarde.
+
+### Lo que enseñó esta comprobación
+
+La primera versión solo repetía la operación con el error de clave repetida (`UniqueConstraintViolationException`, 1062). Pero el servicio busca primero si el UUID ya existe, y esa lectura fija lo que la transacción ve (ver la sección de bajas). Al insertar después de esperar, MariaDB no responde con el 1062, sino con el **1020** ("Record has changed since last read"), y la API devolvía un 500. Ahora el servicio repite la operación una vez con cualquiera de los dos. La repetición es una transacción nueva, que ya ve la fila guardada y la trata como un reenvío.
