@@ -17,7 +17,12 @@ import './MenuRegistrar.css'
  * llevan a su pantalla; las demás llegarán más adelante.
  */
 const ACCIONES = [
-  { id: 'conteo', texto: 'Conteo', icono: ClipboardList },
+  {
+    id: 'conteo',
+    texto: 'Conteo',
+    icono: ClipboardList,
+    ruta: '/rebano/conteo',
+  },
   { id: 'parto', texto: 'Parto', icono: Baby },
   { id: 'tratamiento', texto: 'Tratamiento', icono: Syringe },
   { id: 'alta', texto: 'Alta', icono: SquarePlus, ruta: '/rebano/nuevo' },

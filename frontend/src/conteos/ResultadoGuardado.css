@@ -1,0 +1,31 @@
+/* Resultado del guardado: si hay muchos lotes, se desplaza por dentro */
+.resultado-guardado {
+  max-height: 40dvh;
+  overflow-y: auto;
+}
+
+.resultado-guardado .aviso__texto {
+  flex: 1;
+}
+
+.resultado-guardado__lista {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-1);
+  margin: var(--espacio-1) 0 var(--espacio-2);
+  padding: 0;
+  color: var(--color-texto);
+  list-style: none;
+}
+
+.resultado-guardado__lista li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-1) var(--espacio-2);
+}
+
+.resultado-guardado__nota {
+  width: 100%;
+  font-weight: 600;
+}

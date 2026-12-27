@@ -1,0 +1,48 @@
+.conteo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-4);
+  /* Hueco para la barra fija de los totales: el último lote se ve entero */
+  padding-bottom: 180px;
+}
+
+/* Con un aviso o un error, la barra es más alta (hasta 40dvh más) */
+.conteo--con-mensaje {
+  padding-bottom: calc(180px + 40dvh);
+}
+
+.conteo__cargando {
+  padding: var(--espacio-6) 0;
+  text-align: center;
+  color: var(--color-texto-atenuado);
+}
+
+.conteo__lista {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.conteo__sin-lote {
+  color: var(--color-aviso-texto);
+  background: var(--color-aviso-fondo);
+  border-color: var(--color-aviso-borde);
+}
+
+.conteo__sin-lote:hover {
+  color: var(--color-aviso-texto);
+}
+
+.conteo__sin-lote .tarjeta__contenido {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-3);
+  font-weight: 600;
+}
+
+.conteo__sin-lote svg {
+  flex-shrink: 0;
+}

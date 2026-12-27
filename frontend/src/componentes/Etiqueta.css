@@ -22,6 +22,11 @@
   background: var(--color-principal-suave);
 }
 
+.etiqueta--info {
+  color: var(--color-info-texto);
+  background: var(--color-info-fondo);
+}
+
 .etiqueta--aviso {
   color: var(--color-aviso-texto);
   background: var(--color-aviso-fondo);

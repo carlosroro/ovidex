@@ -1,0 +1,5 @@
+.resultado-dia {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-1) var(--espacio-2);
+}

@@ -1,0 +1,41 @@
+.grafico-conteos {
+  margin: 0;
+}
+
+.grafico-conteos__leyenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-1) var(--espacio-4);
+  margin: var(--espacio-2) 0 var(--espacio-3);
+  padding: 0;
+  list-style: none;
+}
+
+.grafico-conteos__leyenda li,
+.grafico-conteos__globo li {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-2);
+}
+
+.grafico-conteos__nota {
+  margin-top: var(--espacio-2);
+  font-size: 0.875rem;
+  color: var(--color-texto-secundario);
+}
+
+/* Datos del día que se toca */
+.grafico-conteos__globo {
+  padding: var(--espacio-2) var(--espacio-3);
+  font-size: 0.9375rem;
+  color: var(--color-texto);
+  background: var(--color-superficie);
+  border: 1px solid var(--color-borde-campo);
+  border-radius: var(--radio-pequeno);
+}
+
+.grafico-conteos__globo ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

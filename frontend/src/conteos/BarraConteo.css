@@ -1,0 +1,29 @@
+/*
+ * Barra fija encima de la navegación inferior, como la del modo Seleccionar
+ * (BarraSeleccion): por debajo de la navegación y con hueco para el botón ➕.
+ */
+.barra-conteo {
+  position: fixed;
+  right: 0;
+  bottom: calc(var(--alto-barra) + env(safe-area-inset-bottom));
+  left: 0;
+  z-index: 9;
+  background: var(--color-superficie);
+  border-top: 1px solid var(--color-borde-tarjeta);
+  box-shadow: 0 -4px 12px rgb(0 0 0 / 8%);
+}
+
+.barra-conteo__interior {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-2);
+  max-width: var(--ancho-maximo);
+  margin: 0 auto;
+  padding: var(--espacio-3) var(--espacio-5) calc(var(--espacio-2) + 22px);
+}
+
+.barra-conteo__pendiente {
+  font-size: 0.875rem;
+  text-align: center;
+  color: var(--color-texto-secundario);
+}

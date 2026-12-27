@@ -244,6 +244,33 @@ describe('sesión caducada: solo si el servidor lo dice', () => {
     expect(sesionPerdida).not.toHaveBeenCalled()
   })
 
+  it.each([502, 503, 504])(
+    'un %i (Laravel parado) es un error de red y no avisa',
+    async (estado) => {
+      fetch.mockResolvedValueOnce(new Response('', { status: estado }))
+
+      await expect(peticion('/api/usuario')).rejects.toMatchObject({
+        tipo: 'red',
+        estado: null,
+        message: 'No se puede conectar con el servidor',
+      })
+      expect(sesionPerdida).not.toHaveBeenCalled()
+    },
+  )
+
+  it('si Laravel se para al renovar el token CSRF, es un error de red y no avisa', async () => {
+    ponerCookie('viejo')
+    fetch
+      .mockResolvedValueOnce(respuesta(419))
+      .mockResolvedValueOnce(new Response('', { status: 502 }))
+
+    await expect(
+      peticion('/api/algo', { metodo: 'POST' }),
+    ).rejects.toMatchObject({ tipo: 'red' })
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(sesionPerdida).not.toHaveBeenCalled()
+  })
+
   it('un error 500 lanza un error http sin avisar', async () => {
     fetch.mockResolvedValueOnce(respuesta(500, { message: 'Server Error' }))
 

@@ -40,6 +40,12 @@ Aplicación web (PWA) para la gestión de una explotación ovina: censo de anima
 - Nombres del dominio en castellano y sin ñ ni tildes en el código (por ejemplo: `Oveja`, `Lote`, `Conteo`, `anio`).
 - Mensajes de commit en castellano, breves y descriptivos.
 
+## Peticiones que chocan (servicios del backend)
+
+- **Bloquear antes de leer**: si se cambia algo que ya existe o se decide según su estado. Lo primero de la transacción es `lockForUpdate()`, antes de cualquier lectura normal y siempre en el mismo orden (el lote antes que sus animales). Ejemplos: `CambiosLote`, `Bajas`.
+- **Repetir la operación**: si solo se añaden filas y chocan por un identificador que aún no existe. Se capturan solo la clave repetida y el error 1020 de MariaDB, y se repite **una sola vez** (dos intentos en total) en una transacción nueva. Si vuelve a fallar, el error sigue adelante. La operación tiene que ser segura al repetirse. Ejemplo: `Conteos`.
+- Las dos se comprueban en MariaDB con un script en `backend/tests/Manual` y su contraprueba: SQLite no reproduce estos choques.
+
 ## Forma de trabajar
 
 - Las funcionalidades se hacen con OpenSpec: propuesta → revisión del usuario → implementación → archivo.

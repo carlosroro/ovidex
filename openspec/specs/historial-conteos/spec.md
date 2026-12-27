@@ -1,5 +1,8 @@
-## ADDED Requirements
+# historial-conteos Specification
 
+## Purpose
+Consultar los conteos de días pasados: lista de días con sus totales y diferencias, gráfico de su evolución, detalle de cada día con los conteos sustituidos, y corrección de un lote ya contado dejando claro qué día se corrige.
+## Requirements
 ### Requirement: Lista de días
 El historial (`/rebano/conteo/historial`), accesible desde la pantalla Conteo, SHALL mostrar los días con conteos del periodo elegido, del más reciente al más antiguo. Cada día MUST mostrar la fecha, los totales de adultos, corderos y general de los conteos que valen, y su resultado, y MUST llevar a su detalle. Los días sin conteos MUST NOT aparecer en la lista.
 
@@ -41,11 +44,15 @@ El usuario SHALL poder elegir entre 30 días, 3 meses y 1 año, con 30 días por
 - **THEN** el botón "Siguiente" está desactivado
 
 ### Requirement: Gráfico de evolución
-El historial SHALL mostrar un gráfico con la evolución de los totales de adultos y de corderos en el periodo elegido. Los días incompletos o sin conteos MUST dejar un hueco y MUST NOT dibujarse como cero ni como una caída. Los días en que no se contó ningún cordero MUST quedar igualmente sin valor de corderos. Las dos series MUST distinguirse por algo más que el color, y el gráfico MUST leerse en modo claro y oscuro.
+El historial SHALL mostrar un gráfico con la evolución de los totales de adultos y de corderos en el periodo elegido. Los días incompletos o sin conteos MUST dejar un hueco y MUST NOT dibujarse como cero ni como una caída. Los días en que no se contó ningún cordero MUST quedar igualmente sin valor de corderos. Las dos series MUST distinguirse por algo más que el color, y el gráfico MUST leerse en modo claro y oscuro, con los colores del tema. Todos los números del gráfico MUST estar también en texto en la lista de días, y el gráfico MUST tener un resumen para el lector de pantalla.
 
 #### Scenario: Día incompleto
 - **WHEN** un día del periodo está incompleto
 - **THEN** el gráfico deja un hueco en ese día y la lista lo indica como incompleto
+
+#### Scenario: Leer los datos sin el gráfico
+- **WHEN** el usuario no puede ver el gráfico
+- **THEN** encuentra en la lista los adultos, los corderos, el total y el resultado de cada día
 
 #### Scenario: Pocos datos
 - **WHEN** el periodo tiene menos de dos días completos
@@ -71,7 +78,11 @@ El detalle (`/rebano/conteo/historial/:fecha`) SHALL mostrar los totales del dí
 - **THEN** se indica que ese día no hay conteos, con un enlace al historial
 
 ### Requirement: Corregir desde el historial
-Cada lote contado del detalle SHALL tener un botón "Corregir" que abre sus adultos y, si el lote cuenta corderos o ese conteo los tiene, sus corderos. La comparación de un día pasado MUST hacerse con los adultos esperados de aquel día, indicándolo. MUST NOT ofrecerse contar un lote que ese día no se contó. Si falla el guardado, MUST conservarse lo escrito.
+Cada lote contado del detalle SHALL tener un botón "Corregir" que abre sus adultos y, si el lote cuenta corderos o ese conteo los tiene, sus corderos. El día que se corrige MUST verse destacado al abrir la corrección, con el día de la semana y la fecha, y también en el botón de guardar y en el aviso posterior. La comparación de un día pasado MUST hacerse con los adultos esperados de aquel día, indicándolo. MUST NOT ofrecerse contar un lote que ese día no se contó. Si falla el guardado, MUST conservarse lo escrito.
+
+#### Scenario: Qué día se corrige
+- **WHEN** el usuario abre la corrección de un lote de ayer y cambia el número
+- **THEN** ve "Ayer" con el día de la semana y la fecha, y el botón "Guardar en el" con esa fecha
 
 #### Scenario: Corregir un día pasado
 - **WHEN** el usuario corrige de 10 a 12 los adultos de un lote de ayer en el que se esperaban 12
@@ -84,3 +95,4 @@ Cada lote contado del detalle SHALL tener un botón "Corregir" que abre sus adul
 #### Scenario: Lote no contado
 - **WHEN** un día está incompleto
 - **THEN** se indica cuántos lotes faltaron, sin opción de añadirlos
+

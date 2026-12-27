@@ -14,12 +14,20 @@
 export const ESPERA_MAXIMA_MS = 15000
 
 const RUTA_TOKEN_CSRF = '/api/sanctum/csrf-cookie'
+/*
+ * Códigos con los que responde el servidor web (Vite en desarrollo, Caddy en
+ * producción) cuando está en marcha pero Laravel no: para el usuario es lo
+ * mismo que no poder conectar. Un 500 es distinto: Laravel sí ha respondido.
+ */
+const LARAVEL_NO_RESPONDE = [502, 503, 504]
+
 const METODOS_QUE_MODIFICAN = ['POST', 'PUT', 'PATCH', 'DELETE']
 
 /*
  * Error de una petición a la API.
- * - tipo: 'red' (no hubo respuesta: sin conexión o tiempo agotado) o 'http'
- *   (el servidor respondió con un código de error).
+ * - tipo: 'red' (Laravel no ha respondido: sin conexión, tiempo agotado o
+ *   502, 503 y 504 del servidor web) o 'http' (ha respondido con un código de
+ *   error).
  * - estado: código HTTP (solo en 'http').
  * - datos: JSON de la respuesta, si lo había (por ejemplo { message }).
  */
@@ -137,8 +145,9 @@ async function pedirTokenCsrf() {
 }
 
 async function conTiempoMaximo(ruta, opciones, esperaMs = ESPERA_MAXIMA_MS) {
+  let respuesta
   try {
-    return await fetch(ruta, {
+    respuesta = await fetch(ruta, {
       ...opciones,
       // Envía las cookies (sesión, XSRF-TOKEN) a nuestro propio origen
       credentials: 'same-origin',
@@ -147,6 +156,11 @@ async function conTiempoMaximo(ruta, opciones, esperaMs = ESPERA_MAXIMA_MS) {
   } catch (error) {
     throw new ErrorApi({ tipo: 'red', causa: error })
   }
+
+  if (LARAVEL_NO_RESPONDE.includes(respuesta.status)) {
+    throw new ErrorApi({ tipo: 'red' })
+  }
+  return respuesta
 }
 
 // Lee el JSON de una respuesta; si no es JSON, devuelve null

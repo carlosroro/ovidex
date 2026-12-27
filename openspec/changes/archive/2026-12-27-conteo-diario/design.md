@@ -104,6 +104,8 @@ En el cliente, si el guardado falla sin respuesta o con un error del servidor (5
 
 - Es distinto de lotes y bajas (422 si se repite), a propósito. Cuando llegue la fase 2 habrá que decidir si se unifican; no se tocan aquí.
 
+**Servidor web en marcha y API parada**: Vite (y Caddy en la instalación de uso) responde entonces 502, 503 o 504. El cliente de la API los convierte en un error de red, en un solo sitio para todas las pantallas: para la persona es lo mismo que no poder conectar. Un 500 sigue siendo "el servidor ha dado un error", porque ahí la API sí ha respondido. `/api/estado` no pasa por ese cliente: su 503 propio indica que falla la base de datos.
+
 ### 5. Qué se guarda cuando no cuadra
 
 Diferencia = `adultos` − `adultos_esperados`. Se calcula, no se guarda. Ejemplo inventado: el censo dice 12 y se cuentan 10.
@@ -189,6 +191,18 @@ Adultos 10 · Corderos 0 · Total 10
 - **Adultos obligatorios**: si solo se han apuntado corderos en un lote, se pide el número de adultos.
 - Sin el censo cargado no se puede comparar ni guardar: se muestra el error con "Reintentar", no unos ceros falsos.
 
+**Estado de cada lote**, con texto, icono y borde, no solo con color:
+
+| Estado | Etiqueta | Tarjeta |
+|---|---|---|
+| Sin contar | "Sin contar", gris | Borde discontinuo |
+| Contado sin guardar | "Sin guardar", azul (el naranja se reserva para los avisos) | Borde azul grueso y botón "Deshacer" |
+| Guardado | "Guardado", verde, con quién y a qué hora | Borde verde |
+
+**Toques sin querer**: tocar los números nunca guarda, tampoco la tecla Intro del teclado; solo guarda el botón "Guardar N lotes". Un número puesto por error se quita con "Deshacer", que devuelve el lote a como estaba. Si ese número ya se había intentado enviar, se vuelve a preguntar al servidor, porque pudo llegar.
+
+**Al guardar**: un aviso encima de los totales, siempre a la vista, con los lotes guardados, sus números y sus diferencias. Se queda hasta cerrarlo o hasta tocar otro número.
+
 **Borrador**: `ConteosProvider`, dentro de `RutaProtegida`, guarda en memoria los conteos de hoy y lo escrito sin guardar. Así se puede ir a ver el lote o un animal y volver sin perder lo contado. Se olvida al cerrar la sesión. Al recargar la página se pierde; en la fase 2 pasará a IndexedDB.
 
 **Cambio de día**: al volver a la app se comprueba la fecha. Lo ya escrito conserva su `contado_el` y se guarda en el día en que se contó.
@@ -200,6 +214,10 @@ Adultos 10 · Corderos 0 · Total 10
 - `/rebano/conteo/historial`: periodo de 30 días, 3 meses o 1 año, con "Anterior" y "Siguiente", guardado en la dirección. Una sola petición alimenta la lista y el gráfico.
 - `/rebano/conteo/historial/:fecha`: detalle del día. "Corregir" abre una hoja inferior con los mismos campos que la tarjeta de conteo.
 - Totales, diferencias y días incompletos se calculan en funciones puras (`src/conteos/resumen.js`), que en la fase 2 servirán igual con los datos locales.
+- **Periodos** de 30, 91 y 365 días, siempre iguales: así "Anterior" y "Siguiente" vuelven exactamente al mismo sitio.
+- **Qué día se corrige**: la hoja muestra arriba, destacado, el día de la semana, la fecha y cuánto hace ("Ayer", "Hace 5 días"); el botón dice "Guardar en el 09/12/2026" y el aviso posterior, "Corregido el conteo del 09/12/2026". La comparación pone "Censo de aquel día". Si se cuenta un día y se corrige otro, junto al autor aparece la fecha de la corrección.
+- **Colores del gráfico**: las variables del tema (verde principal para los adultos y azul para los corderos), que cambian solas con el modo claro u oscuro. Además, los adultos llevan línea continua y círculos, y los corderos, línea a rayas y cuadrados.
+- **Sin el gráfico se lee lo mismo**: cada día de la lista tiene sus tres totales y su resultado. El dibujo tiene un resumen para el lector de pantalla y no recibe el foco. Las marcas no van en todos los días, porque taparían la línea: solo en los días sueltos entre huecos y, con 30 días, también en los extremos de cada tramo.
 - **Gráfico**: líneas de adultos y de corderos con Recharts. Los días incompletos y sin contar no se dibujan como un valor: dejan un hueco. La lista de debajo da los mismos datos en texto.
 - Recharts se instala con **versión exacta** (`--save-exact`), después de comprobar que está mantenida (publicaciones recientes, sin avisos de abandono y compatible con la versión de React del proyecto), y se pasa `npm audit`.
 - La pantalla se carga con `lazy()`, como la carga desde Excel, para que Recharts no pese al abrir el conteo.

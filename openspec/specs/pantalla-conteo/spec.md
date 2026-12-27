@@ -1,5 +1,8 @@
-## ADDED Requirements
+# pantalla-conteo Specification
 
+## Purpose
+Contar los lotes de hoy desde el móvil y con una mano: ver el estado de cada lote (sin contar, sin guardar o guardado), compararlo al momento con el censo, ver los totales y guardar solo al pulsar el botón, sin perder lo escrito si falla la conexión ni lo que haya contado otra persona.
+## Requirements
 ### Requirement: Lotes para contar
 La pantalla Conteo (`/rebano/conteo`) SHALL mostrar la fecha de hoy, cuántos lotes previstos se han contado y una tarjeta por cada lote activo, ordenadas por nombre. Son lotes previstos los que tienen animales activos, los que cuentan corderos y los ya contados hoy. Los demás lotes activos MUST aparecer al final en un apartado plegado "Lotes vacíos", desde el que también se pueden contar. Los lotes archivados MUST NOT aparecer.
 
@@ -29,6 +32,21 @@ Cada tarjeta SHALL mostrar el nombre del lote, los adultos que espera el censo (
 #### Scenario: Lote sin tocar
 - **WHEN** el usuario cuenta solo uno de los lotes y guarda
 - **THEN** los demás siguen sin contar y no se envían
+
+### Requirement: Estado de cada lote
+Cada tarjeta SHALL indicar con texto e icono, no solo con color, si el lote está sin contar, contado sin guardar o guardado. Los guardados MUST mostrar quién los contó y a qué hora. Los contados sin guardar MUST tener un botón "Deshacer" que devuelve el lote a como estaba. Tocar los botones, escribir un número o pulsar Intro MUST NOT guardar nada: solo se guarda con el botón de guardar.
+
+#### Scenario: Los tres estados
+- **WHEN** el usuario cuenta un lote y lo guarda
+- **THEN** su tarjeta pasa de "Sin contar" a "Sin guardar" y, al guardar, a "Guardado" con su nombre y la hora
+
+#### Scenario: Toque sin querer
+- **WHEN** el usuario pulsa + sin querer en un lote sin contar y después "Deshacer"
+- **THEN** el lote vuelve a "Sin contar" y no se ha enviado nada
+
+#### Scenario: Deshacer una corrección
+- **WHEN** el usuario cambia un lote guardado y pulsa "Deshacer"
+- **THEN** la tarjeta vuelve a mostrar lo guardado
 
 ### Requirement: Comparación al momento
 Al haber un número de adultos, la tarjeta SHALL indicar "Cuadra", "Falta 1", "Faltan N", "Sobra 1" o "Sobran N" respecto al censo. La diferencia MUST distinguirse también por texto e icono, no solo por el color, y MUST NOT impedir guardar.
@@ -75,7 +93,7 @@ Los botones − y + SHALL medir al menos 56 píxeles de lado y los números most
 - **THEN** la última tarjeta se ve entera por encima de los totales
 
 ### Requirement: Guardar el conteo
-El botón de guardar SHALL indicar cuántos lotes se van a guardar, enviar solo los nuevos o cambiados y estar desactivado si no hay ninguno. Cada conteo MUST llevar un UUID generado en el navegador, el momento en que se cambió por última vez su número, la fecha de ese momento en la hora del móvil y los adultos esperados que se estaban viendo. Al terminar, MUST seguir en la pantalla con los lotes guardados y un aviso con el resultado y las diferencias. Mientras se guarda, el botón MUST desactivarse y decir "Guardando…".
+El botón de guardar SHALL indicar cuántos lotes se van a guardar, enviar solo los nuevos o cambiados y estar desactivado si no hay ninguno. Cada conteo MUST llevar un UUID generado en el navegador, el momento en que se cambió por última vez su número, la fecha de ese momento en la hora del móvil y los adultos esperados que se estaban viendo. Al terminar, MUST seguir en la pantalla con los lotes guardados y un aviso visible sin desplazarse, con el número contado y la diferencia de cada lote guardado, que MUST quedarse hasta que el usuario lo cierre o cambie otro número. Mientras se guarda, el botón MUST desactivarse y decir "Guardando…".
 
 #### Scenario: Guardar por partes
 - **WHEN** el usuario guarda un lote y después cuenta otro y guarda
@@ -151,3 +169,4 @@ Mientras se cargan los lotes, el censo y los conteos de hoy, la pantalla SHALL i
 #### Scenario: Sin conexión al abrir
 - **WHEN** no se puede cargar el censo por primera vez
 - **THEN** se ve el error con "Reintentar" y no se puede contar
+

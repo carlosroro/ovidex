@@ -1,10 +1,12 @@
 import { lazy, Suspense } from 'react'
-import { Route, Routes } from 'react-router'
+import { Outlet, Route, Routes } from 'react-router'
 import CensoProvider from './censo/CensoProvider.jsx'
 import Marco from './componentes/Marco.jsx'
+import ConteosProvider from './conteos/ConteosProvider.jsx'
 import LotesProvider from './lotes/LotesProvider.jsx'
 import Ajustes from './pantallas/Ajustes.jsx'
 import Almacen from './pantallas/Almacen.jsx'
+import Conteo from './pantallas/Conteo.jsx'
 import EstadoConexion from './pantallas/EstadoConexion.jsx'
 import FichaAnimal from './pantallas/FichaAnimal.jsx'
 import FormularioAnimal from './pantallas/FormularioAnimal.jsx'
@@ -22,6 +24,8 @@ import RutaProtegida from './sesion/RutaProtegida.jsx'
 
 // La carga desde Excel se descarga solo al entrar en ella: lleva las
 // librerías de hojas de cálculo (unos 115 kB), que el resto de la app no usa
+const HistorialConteos = lazy(() => import('./pantallas/HistorialConteos.jsx'))
+const DiaConteo = lazy(() => import('./pantallas/DiaConteo.jsx'))
 const CargaCenso = lazy(() => import('./pantallas/CargaCenso.jsx'))
 
 /*
@@ -32,6 +36,8 @@ const CargaCenso = lazy(() => import('./pantallas/CargaCenso.jsx'))
  * - <CensoProvider> y <LotesProvider> guardan la lista del censo y la de
  *   lotes para todas esas pantallas. Al estar dentro de <RutaProtegida>, al
  *   cerrarse la sesión desaparecen y las listas se olvidan.
+ * - <ConteosProvider> guarda los conteos de hoy y lo que se ha contado sin
+ *   guardar, para no perderlo al ir a otra pantalla y volver.
  */
 function App() {
   return (
@@ -42,7 +48,9 @@ function App() {
           element={
             <CensoProvider>
               <LotesProvider>
-                <Marco />
+                <ConteosProvider>
+                  <Marco />
+                </ConteosProvider>
               </LotesProvider>
             </CensoProvider>
           }
@@ -50,11 +58,23 @@ function App() {
           <Route index element={<Inicio />} />
           <Route path="rebano">
             <Route index element={<Rebano />} />
-            {/* "nuevo", "sin-fotos" y "baja" son rutas propias: React
+            {/* "nuevo", "sin-fotos", "baja" y "conteo" son rutas propias: React
                 Router las prefiere a ":id" */}
             <Route path="nuevo" element={<FormularioAnimal />} />
             <Route path="sin-fotos" element={<RecorridoSinFotos />} />
             <Route path="baja" element={<FormularioBaja />} />
+            <Route path="conteo" element={<Conteo />} />
+            <Route
+              path="conteo/historial"
+              element={
+                <Suspense fallback={<p role="status">Cargando…</p>}>
+                  <Outlet />
+                </Suspense>
+              }
+            >
+              <Route index element={<HistorialConteos />} />
+              <Route path=":fecha" element={<DiaConteo />} />
+            </Route>
             <Route path=":id" element={<FichaAnimal />} />
             <Route path=":id/editar" element={<FormularioAnimal />} />
             <Route path=":id/baja" element={<FormularioBaja />} />

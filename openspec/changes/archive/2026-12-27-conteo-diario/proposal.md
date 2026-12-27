@@ -25,6 +25,7 @@ Contar los animales de cada lote al encerrarlos es la tarea más frecuente en la
 
 ### Modified Capabilities
 - `navegacion`: la acción "Conteo" del menú Registrar ya funciona, y nuevas subpantallas del Rebaño para el conteo y su historial.
+- `autenticacion`: en todas las pantallas, un 502, 503 o 504 (la API está parada) se trata como que no se puede conectar con el servidor, sin cerrar la sesión.
 
 ## Impact
 

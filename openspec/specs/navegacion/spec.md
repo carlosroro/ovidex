@@ -1,7 +1,7 @@
 # navegacion Specification
 
 ## Purpose
-Permitir moverse entre las secciones principales de la app con rutas propias, una barra de navegación inferior y un menú de acciones frecuentes; la sección Más reúne la carga del censo desde una hoja de cálculo, los ajustes y el estado de la conexión.
+Permitir moverse entre las secciones principales de la app con rutas propias, una barra de navegación inferior y un menú de acciones frecuentes, con el conteo, el alta y la baja ya disponibles; la sección Más reúne la carga del censo desde una hoja de cálculo, los ajustes y el estado de la conexión.
 ## Requirements
 ### Requirement: Rutas de las secciones principales
 La app SHALL tener una dirección (ruta) propia para cada sección principal: Inicio (`/`), Rebaño (`/rebano`), Almacén (`/almacen`) y Más (`/mas`). Con la sesión iniciada, abrir o recargar cualquiera de esas direcciones MUST mostrar directamente su pantalla. Sin sesión, MUST llevar antes al login.
@@ -53,11 +53,15 @@ La app SHALL mostrar en todas las pantallas, excepto en la de login, una barra d
 - **THEN** no aparece la barra de navegación inferior
 
 ### Requirement: Menú de acciones del botón Registrar
-El botón central "Registrar" SHALL abrir un menú que aparece desde la parte inferior con las acciones Conteo, Parto, Tratamiento, Alta, Baja, Foto y Compra de alimento, cada una con icono y texto. La acción "Alta" MUST ser un enlace que cierra el menú y abre el formulario de alta de un animal, y la acción "Baja" MUST ser un enlace que cierra el menú y abre la pantalla para dar de baja un animal eligiéndolo. Mientras el resto de acciones no estén implementadas, MUST indicarse que llegarán próximamente y pulsarlas MUST NOT tener ningún efecto.
+El botón central "Registrar" SHALL abrir un menú que aparece desde la parte inferior con las acciones Conteo, Parto, Tratamiento, Alta, Baja, Foto y Compra de alimento, cada una con icono y texto. La acción "Conteo" MUST ser un enlace que cierra el menú y abre la pantalla de conteo de hoy, la acción "Alta" MUST ser un enlace que cierra el menú y abre el formulario de alta de un animal, y la acción "Baja" MUST ser un enlace que cierra el menú y abre la pantalla para dar de baja un animal eligiéndolo. Mientras el resto de acciones no estén implementadas, MUST indicarse que llegarán próximamente y pulsarlas MUST NOT tener ningún efecto.
 
 #### Scenario: Abrir el menú
 - **WHEN** el usuario pulsa el botón "Registrar"
 - **THEN** aparece el menú con las siete acciones y el resto de la pantalla queda atenuado y bloqueado
+
+#### Scenario: Acción Conteo
+- **WHEN** el usuario pulsa la acción "Conteo"
+- **THEN** el menú se cierra y se abre la pantalla de conteo de hoy
 
 #### Scenario: Acción Alta
 - **WHEN** el usuario pulsa la acción "Alta"
@@ -118,7 +122,7 @@ La app SHALL mostrar una pantalla de "página no encontrada" cuando la direcció
 - **THEN** ve un mensaje de página no encontrada y un enlace a Inicio, con la barra de navegación visible
 
 ### Requirement: Subpantallas del Rebaño
-La sección Rebaño SHALL tener, además de la lista de animales (`/rebano`), las direcciones de la ficha de un animal (`/rebano/:id`), del alta (`/rebano/nuevo`), de la edición (`/rebano/:id/editar`), de la baja eligiendo el animal (`/rebano/baja`), de la baja de un animal (`/rebano/:id/baja`), de la corrección de su baja (`/rebano/:id/baja/editar`), del recorrido de ovejas sin fotos (`/rebano/sin-fotos`), de la lista de lotes (`/rebano/lotes`), del alta de un lote (`/rebano/lotes/nuevo`), de la pantalla de un lote (`/rebano/lotes/:loteId`) y de su edición (`/rebano/lotes/:loteId/editar`). Con la sesión iniciada, abrir o recargar cualquiera de ellas MUST mostrar directamente su pantalla, y en todas MUST aparecer "Rebaño" destacado en la barra de navegación.
+La sección Rebaño SHALL tener, además de la lista de animales (`/rebano`), las direcciones de la ficha de un animal (`/rebano/:id`), del alta (`/rebano/nuevo`), de la edición (`/rebano/:id/editar`), de la baja eligiendo el animal (`/rebano/baja`), de la baja de un animal (`/rebano/:id/baja`), de la corrección de su baja (`/rebano/:id/baja/editar`), del recorrido de ovejas sin fotos (`/rebano/sin-fotos`), de la lista de lotes (`/rebano/lotes`), del alta de un lote (`/rebano/lotes/nuevo`), de la pantalla de un lote (`/rebano/lotes/:loteId`), de su edición (`/rebano/lotes/:loteId/editar`), del conteo de hoy (`/rebano/conteo`), del historial de conteos (`/rebano/conteo/historial`) y del detalle de un día (`/rebano/conteo/historial/:fecha`). Con la sesión iniciada, abrir o recargar cualquiera de ellas MUST mostrar directamente su pantalla, y en todas MUST aparecer "Rebaño" destacado en la barra de navegación.
 
 #### Scenario: Recargar una ficha
 - **WHEN** el usuario con sesión está en la ficha de un animal y recarga la página
@@ -147,4 +151,12 @@ La sección Rebaño SHALL tener, además de la lista de animales (`/rebano`), la
 #### Scenario: Recargar la corrección de una baja
 - **WHEN** el usuario con sesión está corrigiendo la baja de un animal y recarga la página
 - **THEN** sigue viendo la pantalla "Corregir baja" de ese animal
+
+#### Scenario: Pantalla de conteo
+- **WHEN** el usuario con sesión abre `/rebano/conteo`
+- **THEN** ve la pantalla de conteo, no la ficha de un animal, y "Rebaño" aparece destacado en la barra
+
+#### Scenario: Recargar un día del historial
+- **WHEN** el usuario con sesión está en el detalle de un día del historial y recarga la página
+- **THEN** sigue viendo el detalle de ese día
 
