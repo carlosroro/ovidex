@@ -3,7 +3,7 @@ import './Etiqueta.css'
 /*
  * Etiqueta: texto corto en forma de píldora ("Hembra", "5 años", "Baja"…).
  * - variante: 'neutra' (por defecto, solo borde), 'principal' (fondo verde
- *   suave) o 'aviso' (colores de aviso).
+ *   suave), 'info' (azul) o 'aviso' (colores de aviso).
  * - pequena: versión más compacta, para listas.
  * Es solo texto: no se puede pulsar.
  */

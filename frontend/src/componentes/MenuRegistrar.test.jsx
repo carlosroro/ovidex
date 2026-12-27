@@ -65,13 +65,23 @@ describe('Menú Registrar', () => {
     expect(alta).not.toHaveAttribute('aria-disabled')
   })
 
+  it('pulsar "Conteo" cierra el menú y abre el conteo de hoy', async () => {
+    pintar()
+
+    await userEvent.click(
+      within(await abrirMenu()).getByRole('link', { name: 'Conteo' }),
+    )
+
+    expect(menu()).not.toBeInTheDocument()
+    expect(direccion()).toBe('/rebano/conteo')
+  })
+
   it('las demás acciones siguen marcadas como "Próximamente"', async () => {
     pintar()
 
     const abierto = await abrirMenu()
 
     for (const nombre of [
-      'Conteo',
       'Parto',
       'Tratamiento',
       'Foto',

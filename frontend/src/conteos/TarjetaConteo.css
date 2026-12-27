@@ -1,0 +1,57 @@
+.tarjeta-conteo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-4);
+  border-width: 2px;
+}
+
+/* El estado se ve también en el borde, además de en la etiqueta */
+.tarjeta-conteo--sin-contar {
+  border-color: var(--color-borde-campo);
+  border-style: dashed;
+}
+
+.tarjeta-conteo--sin-guardar {
+  border-color: var(--color-info-texto);
+  box-shadow: inset 6px 0 0 var(--color-info-texto);
+}
+
+.tarjeta-conteo--guardado {
+  border-color: var(--color-principal);
+}
+
+.tarjeta-conteo__cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espacio-2);
+}
+
+.tarjeta-conteo__nombre {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tarjeta-conteo__detalle {
+  font-size: 0.9375rem;
+  color: var(--color-texto-secundario);
+}
+
+.tarjeta-conteo__bloque {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-3);
+}
+
+/* Censo y resultado, siempre con la misma altura: los botones no se mueven
+   al aparecer "Cuadra" o "Faltan 2" */
+.tarjeta-conteo__comparacion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espacio-1) var(--espacio-2);
+  min-height: 32px;
+  color: var(--color-texto-secundario);
+}

@@ -67,6 +67,59 @@ export function formatearFecha(texto) {
   return `${dosCifras(fecha.getDate())}/${dosCifras(fecha.getMonth() + 1)}/${fecha.getFullYear()}`
 }
 
+/* ¿Es un día que existe, como "AAAA-MM-DD"? ("2026-02-31" no lo es.) */
+export function esFecha(texto) {
+  return partesDeFecha(texto) !== null && sumarDias(texto, 0) === texto
+}
+
+/*
+ * Suma (o resta) días a una fecha: ("2026-01-31", 1) → "2026-02-01".
+ * Cuenta en UTC a propósito: ahí todos los días tienen 24 horas, y el cambio
+ * de hora de verano no puede saltarse ni repetir ninguno.
+ */
+export function sumarDias(texto, dias) {
+  const { anio, mes, dia } = partesDeFecha(texto)
+  return new Date(Date.UTC(anio, mes - 1, dia + dias))
+    .toISOString()
+    .slice(0, 10)
+}
+
+/* "Hoy", "Ayer" o "Hace 5 días". */
+export function textoHace(texto, hoy = fechaDeHoy()) {
+  const dias = Math.round((Date.parse(hoy) - Date.parse(texto)) / 86400000)
+  if (dias === 0) return 'Hoy'
+  if (dias === 1) return 'Ayer'
+  // Un día futuro solo se ve escribiendo la dirección a mano
+  return dias > 0 ? `Hace ${dias} días` : 'Aún no ha llegado'
+}
+
+/*
+ * Fecha con el día de la semana: "2026-01-10" → "Sábado, 10/01/2026".
+ */
+export function formatearFechaConDia(texto) {
+  const partes = partesDeFecha(texto)
+  if (!partes) return ''
+
+  const dia = new Date(
+    partes.anio,
+    partes.mes - 1,
+    partes.dia,
+  ).toLocaleDateString('es', { weekday: 'long' })
+
+  return `${dia[0].toUpperCase()}${dia.slice(1)}, ${formatearFecha(texto)}`
+}
+
+/*
+ * Hora para mostrar, en la zona horaria del móvil:
+ * "2026-01-10T18:50:00+00:00" → "19:50" (en España, en invierno).
+ */
+export function formatearHora(texto) {
+  const fecha = new Date(texto)
+  if (Number.isNaN(fecha.getTime())) return ''
+
+  return `${dosCifras(fecha.getHours())}:${dosCifras(fecha.getMinutes())}`
+}
+
 /*
  * Fecha según lo que se sabe de ella (su precisión), para el nacimiento, la
  * compra o la baja:

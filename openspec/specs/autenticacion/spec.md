@@ -1,8 +1,7 @@
 # autenticacion Specification
 
 ## Purpose
-Permitir el acceso a la app solo a usuarios identificados, con inicio y cierre de sesión por usuario y contraseña, sesión de larga duración, protección frente a intentos repetidos y protección de todas las pantallas y rutas de la API.
-
+Permitir el acceso a la app solo a usuarios identificados, con inicio y cierre de sesión por usuario y contraseña, sesión de larga duración, protección frente a intentos repetidos y protección de todas las pantallas y rutas de la API; y distinguir una sesión caducada de un fallo de conexión o de un servidor parado, que nunca cierran la sesión.
 ## Requirements
 ### Requirement: Inicio de sesión con usuario y contraseña
 La API SHALL permitir iniciar sesión con `POST /api/login`, enviando el nombre de usuario, la contraseña y si se quiere mantener la sesión. La autenticación MUST usar la sesión de Laravel con cookie (Sanctum en modo SPA) y protección CSRF. El nombre de usuario MUST compararse sin distinguir mayúsculas ni espacios al principio o al final. Al iniciar sesión, el identificador de sesión MUST regenerarse.
@@ -169,7 +168,7 @@ Todas las pantallas de la app, salvo el login, SHALL requerir sesión iniciada. 
 - **THEN** no vuelve a la pantalla de login
 
 ### Requirement: Sesión caducada solo por respuesta del servidor
-El cliente de API del frontend SHALL dar la sesión por caducada, y llevar al usuario al login, únicamente cuando el servidor responda 401, o 419 tras haber renovado el token CSRF y repetido la petición una vez. Un fallo de red, un tiempo de espera agotado o un error del servidor (5xx) MUST NOT dar la sesión por caducada ni sacar al usuario de la pantalla en la que está; en esos casos la petición MUST fallar con un error que la pantalla pueda mostrar.
+El cliente de API del frontend SHALL dar la sesión por caducada, y llevar al usuario al login, únicamente cuando el servidor responda 401, o 419 tras haber renovado el token CSRF y repetido la petición una vez. Las respuestas 502, 503 y 504 (el servidor web está en marcha, pero la API no responde) MUST tratarse en todas las pantallas como un error de red, es decir, como que no se puede conectar con el servidor. Un fallo de red, un tiempo de espera agotado o un error del servidor (5xx) MUST NOT dar la sesión por caducada ni sacar al usuario de la pantalla en la que está; en esos casos la petición MUST fallar con un error que la pantalla pueda mostrar.
 
 #### Scenario: El servidor responde 401
 - **WHEN** una petición a una ruta protegida recibe un 401
@@ -190,6 +189,10 @@ El cliente de API del frontend SHALL dar la sesión por caducada, y llevar al us
 #### Scenario: Tiempo de espera agotado
 - **WHEN** el servidor no responde dentro del tiempo máximo de espera
 - **THEN** la petición termina con un error de red, el usuario sigue en la misma pantalla y la sesión no se da por caducada
+
+#### Scenario: La API está parada
+- **WHEN** una petición recibe un 502, 503 o 504
+- **THEN** la petición termina con un error de red, la pantalla indica que no se puede conectar con el servidor y la sesión no se da por caducada
 
 #### Scenario: Error del servidor
 - **WHEN** una petición recibe un error 500

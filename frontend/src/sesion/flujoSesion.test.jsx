@@ -119,3 +119,78 @@ describe('flujo de sesión', () => {
     ])
   })
 })
+
+/*
+ * Con Laravel parado, Vite o Caddy responden 502, 503 o 504. Todas las
+ * pantallas usan el mismo cliente de la API: aquí se comprueban un arranque,
+ * una carga, un guardado y el cierre de sesión.
+ */
+describe('Laravel parado (502, 503 o 504)', () => {
+  const parado = (estado) => new Response('', { status: estado })
+  const enElLogin = () => screen.queryByRole('button', { name: 'Entrar' })
+  const LOTE = {
+    id: 'a',
+    nombre: 'Lote de prueba A',
+    estado: 'activo',
+    cuenta_corderos: true,
+  }
+
+  it.each([502, 503, 504])(
+    'al abrir la app con un %i no va al login: deja reintentar',
+    async (estado) => {
+      pintarApp('/rebano', parado(estado), respuesta(200, USUARIO))
+
+      expect(
+        await screen.findByText('No se puede conectar con el servidor'),
+      ).toBeInTheDocument()
+      expect(enElLogin()).not.toBeInTheDocument()
+
+      await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Rebaño' }),
+      ).toBeInTheDocument()
+    },
+  )
+
+  it('al cargar una lista muestra el error con "Reintentar", sin cerrar la sesión', async () => {
+    pintarApp('/rebano/lotes', async (ruta) =>
+      ruta === '/api/usuario' ? respuesta(200, USUARIO) : parado(502),
+    )
+
+    expect(
+      await screen.findByRole('button', { name: 'Reintentar' }),
+    ).toBeInTheDocument()
+    expect(enElLogin()).not.toBeInTheDocument()
+  })
+
+  it('al guardar un conteo dice que no se puede conectar y conserva lo escrito', async () => {
+    pintarApp('/rebano/conteo', async (ruta, { method }) => {
+      if (method === 'POST') return parado(502)
+      if (ruta === '/api/usuario') return respuesta(200, USUARIO)
+      return respuesta(200, { data: ruta === '/api/lotes' ? [LOTE] : [] })
+    })
+    const campo = await screen.findByRole('textbox', { name: /^Adultos/ })
+    await userEvent.type(campo, '5')
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Guardar 1 lote' }),
+    )
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'No se puede conectar con el servidor',
+    )
+    expect(campo).toHaveValue('5')
+    expect(enElLogin()).not.toBeInTheDocument()
+  })
+
+  it('al cerrar sesión avisa y la sesión sigue abierta', async () => {
+    pintarApp('/mas', respuesta(200, USUARIO), parado(503))
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Cerrar sesión' }),
+    )
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(enElLogin()).not.toBeInTheDocument()
+  })
+})

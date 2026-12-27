@@ -1,0 +1,39 @@
+.hoja-corregir {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-4);
+}
+
+/* El día que se corrige: lo primero que se ve de la hoja */
+.hoja-corregir__dia {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-3);
+  padding: var(--espacio-3) var(--espacio-4);
+  color: var(--color-info-texto);
+  background: var(--color-info-fondo);
+  border: 2px solid var(--color-info-texto);
+  border-radius: var(--radio-campo);
+}
+
+.hoja-corregir__dia svg {
+  flex-shrink: 0;
+}
+
+.hoja-corregir__fecha {
+  display: block;
+  font-family: var(--fuente-titulos);
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+
+.hoja-corregir__comparacion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espacio-1) var(--espacio-2);
+  min-height: 32px;
+  margin-top: var(--espacio-3);
+  color: var(--color-texto-secundario);
+}

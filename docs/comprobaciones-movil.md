@@ -51,3 +51,18 @@ Cambio de OpenSpec `carga-excel`. Desde el PC se prueba en el navegador, en modo
 - [ ] **Uso con el dedo**: el filtro "Con errores · Se omiten · Todas", los errores largos de cada fila y los botones "Cargar N animales" y "Elegir otro archivo" se leen y se pulsan bien; el botón de cargar no queda tapado por la barra inferior ni por la barra de gestos.
 - [ ] **Sin conexión**: con la app ya abierta, apaga la wifi, sal a Más y vuelve a entrar en la carga (sin recargar la app: al recargar sin conexión sale el aviso general de la app, no el de esta pantalla). La pantalla avisa de que la carga necesita conexión y no deja elegir archivo; al volver la wifi, "Volver a comprobar la conexión" lo permite. Con la app instalada como PWA, la pantalla se abre también sin conexión (se descarga aparte del resto de la app: comprobar que queda guardada).
 - [ ] **Botón o gesto atrás del sistema** (Android): en la vista previa o tras terminar la carga, atrás vuelve a Más sin repetir la carga.
+
+## Conteo diario
+
+Cambio de OpenSpec `conteo-diario`. Desde el PC se prueba en el navegador, en modo claro y oscuro y con dos usuarios a la vez (tareas 8.2 a 8.4).
+
+- [ ] **Con una mano**: contar todos los lotes sujetando el móvil con una sola mano. Los botones − y +, "Están todos" y "Guardar" se alcanzan con el pulgar y no se pulsa el de al lado.
+- [ ] **Toques rápidos**: pulsar + o − varias veces seguidas suma o resta todas y no amplía la página.
+- [ ] **Teclado numérico**: al tocar el número se abre el teclado numérico con todo seleccionado; se escribe encima, el teclado no tapa el campo e Intro lo cierra sin guardar nada. También en la hoja "Corregir".
+- [ ] **Sin zoom al enfocar**: en iPhone, al tocar un número la página no se amplía.
+- [ ] **Barra de totales**: no tapa el final del último lote (tampoco con el aviso de guardado o de error abierto), respeta la barra de gestos y no se pulsa el ➕ sin querer al ir a "Guardar".
+- [ ] **A pleno sol y de noche**: los tres estados ("Sin contar", "Sin guardar" y "Guardado"), las diferencias y el gráfico se distinguen bien en modo claro y oscuro.
+- [ ] **Gráfico con el dedo**: al tocar un día aparecen sus números, y al deslizar en vertical sobre el gráfico la página se desplaza.
+- [ ] **Salir y volver a la app**: con un lote sin guardar, cambiar a otra app o bloquear el móvil un rato y volver. Lo escrito sigue ahí y se ve lo que haya contado la otra persona.
+- [ ] **Guardar sin cobertura**: perder la wifi con lotes sin guardar, pulsar "Guardar" y repetirlo al recuperarla. No se pierde ni se duplica ningún conteo.
+- [ ] **Botón o gesto atrás del sistema** (Android): con la hoja "Corregir" abierta, atrás la cierra sin guardar; desde un día del historial, atrás vuelve al mismo periodo.

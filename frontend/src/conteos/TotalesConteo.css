@@ -1,0 +1,20 @@
+.totales-conteo {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--espacio-2);
+  margin: 0;
+  text-align: center;
+}
+
+.totales-conteo dt {
+  font-size: 0.875rem;
+  color: var(--color-texto-secundario);
+}
+
+.totales-conteo dd {
+  margin: 0;
+  font-family: var(--fuente-titulos);
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1.1;
+}

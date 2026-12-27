@@ -3,6 +3,11 @@ import {
   calcularEdad,
   fechaDeHoy,
   fechaIsoConDesfase,
+  esFecha,
+  formatearFechaConDia,
+  sumarDias,
+  textoHace,
+  formatearHora,
   formatearFecha,
   formatearFechaConPrecision,
   formatearNacimiento,
@@ -121,5 +126,43 @@ describe('fechaIsoConDesfase', () => {
     vi.spyOn(fecha, 'getTimezoneOffset').mockReturnValue(minutosHastaUtc)
 
     expect(fechaIsoConDesfase(fecha).slice(19)).toBe(esperado)
+  })
+})
+
+describe('formatearFechaConDia', () => {
+  it('añade el día de la semana', () => {
+    expect(formatearFechaConDia('2026-01-10')).toBe('Sábado, 10/01/2026')
+    expect(formatearFechaConDia('')).toBe('')
+  })
+})
+
+describe('formatearHora', () => {
+  it('muestra la hora del móvil', () => {
+    const texto = new Date(2026, 0, 10, 9, 5).toISOString()
+
+    expect(formatearHora(texto)).toBe('09:05')
+    expect(formatearHora(null)).not.toBe('NaN:NaN')
+  })
+})
+
+describe('días del calendario', () => {
+  it('esFecha solo acepta días que existen', () => {
+    expect(esFecha('2028-02-29')).toBe(true)
+    expect(esFecha('2026-02-29')).toBe(false)
+    expect(esFecha('hola')).toBe(false)
+    expect(esFecha(null)).toBe(false)
+  })
+
+  it('sumarDias cambia de mes y de año, también con el cambio de hora', () => {
+    expect(sumarDias('2025-12-31', 1)).toBe('2026-01-01')
+    expect(sumarDias('2026-03-01', -1)).toBe('2026-02-28')
+    expect(sumarDias('2026-03-28', 2)).toBe('2026-03-30')
+    expect(sumarDias('2026-10-24', 2)).toBe('2026-10-26')
+  })
+
+  it('textoHace', () => {
+    expect(textoHace('2026-01-10', '2026-01-10')).toBe('Hoy')
+    expect(textoHace('2026-01-09', '2026-01-10')).toBe('Ayer')
+    expect(textoHace('2025-12-31', '2026-01-10')).toBe('Hace 10 días')
   })
 })
