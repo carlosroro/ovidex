@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\EstadoLote;
+use App\Utilidades\Texto;
 use Database\Factories\LoteFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
@@ -45,13 +46,12 @@ class Lote extends Model
     }
 
     /**
-     * Nombre tal como se guarda: "  Lote   A " → "Lote A". \s cubre
-     * espacios, tabuladores y saltos de línea, y \x{00A0} el "espacio duro"
-     * que a veces llega al pegar. La unicidad no distingue mayúsculas.
+     * Nombre tal como se guarda: "  Lote   A " → "Lote A". La
+     * unicidad no distingue mayúsculas.
      */
     public static function normalizarNombre(string $nombre): string
     {
-        return trim(preg_replace('/[\s\x{00A0}]+/u', ' ', $nombre));
+        return Texto::sinEspaciosSobrantes($nombre);
     }
 
     /**

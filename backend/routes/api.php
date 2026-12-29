@@ -7,6 +7,7 @@ use App\Http\Controllers\ConteoController;
 use App\Http\Controllers\EstadoController;
 use App\Http\Controllers\FotoController;
 use App\Http\Controllers\LoteController;
+use App\Http\Controllers\MaterialController;
 use App\Http\Controllers\MovimientoLoteController;
 use App\Http\Controllers\SesionController;
 use App\Http\Middleware\SoloDesdeFrontend;
@@ -101,14 +102,33 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::post('/importar', 'importar')->name('carga-censo.importar');
         });
 
-    // Fotos. La subida cuelga del animal, porque necesita saber de quién es
-    // la foto. Ver y borrar son genéricas (/fotos/{foto}): servirán igual
-    // para las fotos de material y de partos.
+    // Material del almacén. Editar, archivar, reactivar y elegir la foto
+    // principal son la misma acción: enviar un cambio con los campos
+    // modificados. No hay PUT ni DELETE (responden 405): el material no se
+    // borra, se archiva.
+    Route::controller(MaterialController::class)
+        ->prefix('materiales')
+        ->whereUuid('material')
+        ->group(function () {
+            Route::get('/', 'index')->name('materiales.index');
+            Route::post('/', 'store')->name('materiales.store');
+            Route::get('/opciones', 'opciones')->name('materiales.opciones');
+            Route::get('/{material}', 'show')->name('materiales.show');
+            Route::post('/{material}/cambios', 'cambiar')->name('materiales.cambiar');
+        });
+
+    // Fotos. La subida cuelga del animal o del material, porque necesita
+    // saber de quién es la foto. Ver y borrar son genéricas (/fotos/{foto}):
+    // sirven igual para todas.
     // whereUuid: solo se aceptan UUID; cualquier otra cosa responde 404.
     // name(): nombre de la ruta, para generar su dirección con route().
     Route::post('/animales/{animal}/fotos', [FotoController::class, 'store'])
         ->whereUuid('animal')
         ->name('animales.fotos.store');
+
+    Route::post('/materiales/{material}/fotos', [FotoController::class, 'storeMaterial'])
+        ->whereUuid('material')
+        ->name('materiales.fotos.store');
 
     Route::controller(FotoController::class)
         ->prefix('fotos/{foto}')

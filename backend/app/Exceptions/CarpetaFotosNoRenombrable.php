@@ -24,7 +24,7 @@ class CarpetaFotosNoRenombrable extends RuntimeException
     public function render(): JsonResponse
     {
         return response()->json([
-            'message' => 'No se puede renombrar la carpeta de fotos de este animal.',
+            'message' => 'No se puede renombrar la carpeta de fotos de esta ficha.',
         ], 409);
     }
 }

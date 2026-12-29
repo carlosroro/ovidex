@@ -26,6 +26,8 @@ class DatabaseSeeder extends Seeder
             $this->call(BajasPruebaSeeder::class);
             // Conteos de días pasados en los lotes de prueba.
             $this->call(ConteosPruebaSeeder::class);
+            // Material del almacén, con su historial a nombre de los dos usuarios.
+            $this->call(MaterialPruebaSeeder::class);
         }
     }
 }

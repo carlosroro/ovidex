@@ -7,7 +7,8 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 /**
- * Subida de una foto a una ficha (POST /api/animales/{animal}/fotos).
+ * Subida de una foto a un animal (POST /api/animales/{animal}/fotos). La de
+ * un material (SubirFotoMaterialRequest) solo cambia los tipos admitidos.
  *
  * Llega como "multipart/form-data" (el formato de los formularios con
  * archivos), no como JSON. El móvil ya ha preparado la foto: reducida, con su

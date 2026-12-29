@@ -64,8 +64,8 @@ class Conteo extends Model
     }
 
     /**
-     * ¿Llegó con la hora del móvil adelantada (más del margen que admite el
-     * servicio Conteos) respecto a la del servidor? En ese caso ordenado_el
+     * ¿Llegó con la hora del móvil adelantada (más del margen que admite
+     * HoraDelMovil) respecto a la del servidor? En ese caso ordenado_el
      * no es la hora del móvil, sino la del servidor.
      */
     public function tieneHoraAdelantada(): bool

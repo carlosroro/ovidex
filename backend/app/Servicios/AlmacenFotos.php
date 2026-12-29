@@ -23,8 +23,9 @@ use Throwable;
  * Coloca, mueve, borra y renombra los archivos de las fotos, y mantiene la
  * tabla "fotos" de acuerdo con ellos.
  *
- * Sirve para cualquier ficha que cumpla TieneFotos (ahora Animal; más
- * adelante material y partos). Los controladores solo validan y llaman aquí.
+ * Sirve para cualquier ficha que cumpla TieneFotos (Animal y Material; más
+ * adelante, partos). Las fotos de un material pasan antes por el servicio
+ * Materiales, que las apunta en su historial.
  *
  * Organización de la carpeta de una ficha (por ejemplo ovejas/ES000000000001):
  *   2026-11-28_cara.jpg                     cara actual
@@ -206,6 +207,10 @@ class AlmacenFotos
      * Primero se borra la fila y después los archivos: si fallara el borrado
      * de un archivo, quedaría un archivo suelto (que no molesta), nunca una
      * foto en la ficha sin su archivo.
+     *
+     * Por lo mismo, si se llama dentro de una transacción, los archivos
+     * esperan a que se confirme (afterCommit): si se deshace, la fila vuelve y
+     * sus archivos siguen ahí. Sin transacción, se borran al momento.
      */
     public function borrar(Foto $foto): void
     {
@@ -217,16 +222,18 @@ class AlmacenFotos
 
         $foto->delete();
 
-        foreach ($rutas as $ruta) {
-            try {
-                $this->disco()->delete($ruta);
-            } catch (Throwable $error) {
-                Log::warning('No se ha podido borrar el archivo de una foto borrada', [
-                    'ruta' => $ruta,
-                    'error' => $error->getMessage(),
-                ]);
+        DB::afterCommit(function () use ($rutas) {
+            foreach ($rutas as $ruta) {
+                try {
+                    $this->disco()->delete($ruta);
+                } catch (Throwable $error) {
+                    Log::warning('No se ha podido borrar el archivo de una foto borrada', [
+                        'ruta' => $ruta,
+                        'error' => $error->getMessage(),
+                    ]);
+                }
             }
-        }
+        });
     }
 
     // ---------------------------------------------------------------------

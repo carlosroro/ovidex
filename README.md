@@ -10,6 +10,7 @@ Aplicación web para la gestión de una explotación de ganado ovino: censo de a
 |---|---|
 | `backend/` | API REST con Laravel, Sanctum y MariaDB |
 | `frontend/` | Aplicación React con Vite (JavaScript) |
+| `docs/mejoras-pendientes.md` | Mejoras anotadas fuera de los cambios de OpenSpec |
 | `docker-compose.yml` | Base de datos de desarrollo: MariaDB y Adminer |
 | `openspec/` | Especificaciones y cambios (OpenSpec) |
 
@@ -59,7 +60,7 @@ La API queda en http://127.0.0.1:8000. Comprobación: http://127.0.0.1:8000/api/
 
 #### Carpeta de las fotos
 
-Las fotos de los animales se guardan en la carpeta indicada en `FOTOS_RUTA` (en `backend/.env`), con una subcarpeta por animal (`ovejas/<código oficial>/`). No son accesibles por ninguna dirección pública: la API solo las sirve a usuarios con sesión.
+Las fotos de los animales se guardan en la carpeta indicada en `FOTOS_RUTA` (en `backend/.env`), con una subcarpeta por animal (`ovejas/<código oficial>/`). Las de un material van a `material/<nombre>_<código>/`. No son accesibles por ninguna dirección pública: la API solo las sirve a usuarios con sesión.
 
 - Si `FOTOS_RUTA` está vacía, se usa `backend/storage/app/private/fotos`, que git ignora.
 - **En Windows, conviene que `FOTOS_RUTA` apunte a una carpeta fuera de Documentos** (por ejemplo `C:\ovidex-dev\fotos`, con una ruta absoluta). No uses `C:\ovidex-datos`: queda reservada para los datos reales de la instalación de uso, para que nunca se mezclen fotos de prueba con las reales. Algunos antivirus, como Norton, tienen una protección contra ransomware que vigila las imágenes de Documentos y bloquea que un programa las mueva, renombre o borre. La app hace justo eso al sustituir una foto de cara o costado (la anterior se mueve a la galería), al borrar fotos de la galería y al corregir un código oficial (se renombra la carpeta del animal). Si el proyecto está en Documentos y las fotos se guardan dentro de él, esas acciones fallarían.
@@ -155,6 +156,7 @@ Las pruebas del backend que trabajan con fotos generan imágenes al momento (nec
 | `php artisan usuarios:crear` (en `backend/`) | Crear una cuenta de usuario |
 | `php artisan usuarios:cerrar-sesiones <usuario>` (en `backend/`) | Cerrar todas las sesiones de un usuario |
 | `php artisan db:seed --class=CensoPruebaSeeder` (en `backend/`) | Añadir el rebaño de prueba (sin duplicar) |
+| `php artisan db:seed --class=MaterialPruebaSeeder` (en `backend/`) | Añadir el material de prueba (sin duplicar) |
 | `npm test` (en `frontend/`) | Ejecutar las pruebas del frontend |
 | `npm run lint` (en `frontend/`) | Revisar el código con Oxlint |
 | `npm run format` (en `frontend/`) | Formatear el código con Prettier |

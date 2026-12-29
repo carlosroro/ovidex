@@ -187,7 +187,7 @@ class AnimalFotosTest extends TestCase
             'nombre_o_numero' => 'Después',
         ]))
             ->assertStatus(409)
-            ->assertExactJson(['message' => 'No se puede renombrar la carpeta de fotos de este animal.']);
+            ->assertExactJson(['message' => 'No se puede renombrar la carpeta de fotos de esta ficha.']);
 
         // Nada ha cambiado: ni el animal ni sus fotos.
         $animal->refresh();
