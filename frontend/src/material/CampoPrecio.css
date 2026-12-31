@@ -1,0 +1,25 @@
+.campo-precio {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-3);
+}
+
+/* Lo que resulta de lo escrito, en un recuadro verde suave */
+.campo-precio__resultado {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--espacio-3) var(--espacio-4);
+  color: var(--color-texto);
+  background: var(--color-principal-suave);
+  border-radius: var(--radio-campo);
+}
+
+.campo-precio__resultado:empty {
+  display: none;
+}
+
+.campo-precio__resultado span {
+  font-size: 0.9375rem;
+  color: var(--color-texto-secundario);
+}

@@ -144,3 +144,9 @@
 .visor-fotos__acciones > * {
   flex: 1;
 }
+
+/* "Es la foto principal": informa, no se puede pulsar */
+.visor-fotos__acciones [aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.7;
+}

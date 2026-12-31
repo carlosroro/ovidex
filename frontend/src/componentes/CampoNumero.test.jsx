@@ -95,3 +95,16 @@ describe('CampoNumero', () => {
     expect(campo()).toHaveAccessibleDescription('Mensaje de prueba')
   })
 })
+
+describe('CampoNumero suelto y con mínimo', () => {
+  it('sin "de" se llama como su etiqueta, y "−" no baja del mínimo', async () => {
+    render(<Prueba de={undefined} etiqueta="Cantidad" minimo={1} inicial={2} />)
+    const quitar = screen.getByRole('button', { name: 'Quitar uno: Cantidad' })
+    expect(screen.getByRole('textbox', { name: 'Cantidad' })).toHaveValue('2')
+
+    await userEvent.click(quitar)
+
+    expect(valor()).toBe(1)
+    expect(quitar).toBeDisabled()
+  })
+})

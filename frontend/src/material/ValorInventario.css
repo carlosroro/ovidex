@@ -1,0 +1,78 @@
+.valor-inventario {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.valor-inventario__etiqueta {
+  font-size: 0.9375rem;
+  color: var(--color-texto-atenuado);
+}
+
+.valor-inventario__total {
+  font-family: var(--fuente-titulos);
+  font-size: 1.75rem;
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--color-principal);
+  overflow-wrap: anywhere;
+}
+
+.valor-inventario__sin-precio {
+  font-size: 0.875rem;
+  color: var(--color-texto-secundario);
+}
+
+.valor-inventario__desplegable {
+  margin-top: var(--espacio-2);
+  margin-bottom: calc(-1 * var(--espacio-3)); /* la fila ya tiene su aire */
+  border-top: 1px solid var(--color-borde-tarjeta);
+}
+
+/* Toda la fila se pulsa. Se quita el triángulo del navegador: hay flecha */
+.valor-inventario__resumen {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--tactil-minimo);
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+
+.valor-inventario__resumen::-webkit-details-marker {
+  display: none;
+}
+
+.valor-inventario__flecha {
+  flex-shrink: 0;
+  color: var(--color-texto-atenuado);
+}
+
+.valor-inventario__desplegable[open] .valor-inventario__flecha {
+  transform: rotate(180deg);
+}
+
+.valor-inventario__categorias {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.valor-inventario__categoria {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espacio-3);
+  padding: var(--espacio-3) 0;
+  border-top: 1px solid var(--color-borde-tarjeta);
+}
+
+.valor-inventario__nombre {
+  font-weight: 600;
+}
+
+.valor-inventario__importe {
+  font-weight: 700;
+  white-space: nowrap;
+}

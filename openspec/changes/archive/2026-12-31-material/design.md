@@ -84,6 +84,7 @@ El precio se guarda como DECIMAL(13,6), que es exacto. Viaja en JSON **como text
 
 **En el formulario**, un selector «Por unidad» / «Por el total» indica qué se está escribiendo:
 - Se abre en «Por unidad» o, si el precio guardado tiene más de dos decimales, en «Por el total». Cambiar de modo convierte el número sin alterarlo.
+- Al cambiar la cantidad manda **lo último que se escribió**: con un total escrito se mantiene el total y se recalcula el precio por unidad, aunque entre medias se haya mirado el otro modo. Si no se ha escrito nada (editar un material guardado), manda el precio por unidad.
 - Si no se toca el precio, **no se envía** y el precio por unidad no cambia. En «Por el total», cambiar solo la cantidad recalcula el total que se ve.
 - Si se toca, vale lo escrito con la cantidad que se ve en ese momento.
 
@@ -172,8 +173,8 @@ Resultado: 9 comederos, estado Regular, en la «Nave de prueba 2», llegue en el
 | Mismo UUID y otros datos | 422 | 422 |
 
 En el cliente, si el guardado falla sin respuesta o con un 5xx, el formulario **conserva el UUID, la hora y los datos enviados**, y el reintento manda lo mismo. Si se cambia algo antes de reintentar:
-- En una edición es otro cambio, con UUID y hora nuevos. Si el primero llegó a guardarse, no molesta.
-- En un alta se mantiene el UUID, porque es el del material. Si la primera sí había llegado, la API responde 422 en `id`; entonces la app carga ese material y envía las diferencias como una edición. Así no se duplica ni se pierde nada.
+- En una edición es otro cambio, con UUID y hora nuevos. Si el primero llegó a guardarse, no molesta. Van también los campos del envío sin respuesta aunque vuelvan a su valor original: si no, con 10 → 8 (sin respuesta) → 10 no se enviaría nada y podría quedar el 8.
+- En un alta se mantiene el UUID, porque es el del material. Si la primera sí había llegado, la API responde 422 en `id`; entonces la app carga ese material y envía como una edición las diferencias **con los datos de su alta** (están en el historial), no con los actuales, para no deshacer lo que otra persona haya cambiado entretanto. Así no se duplica ni se pierde nada.
 
 Las fotos conservan su comportamiento: un UUID repetido responde 422 en `id`, y el frontend ya lo da por subido.
 
@@ -242,9 +243,9 @@ Dentro de `auth:sanctum`, con los parámetros restringidos a UUID:
 - **Sin precio no es cero**: esos materiales no suman y se indica cuántos son («2 sin precio»).
 - **Formulario**: `CampoTexto`, `CampoSeleccion`, `CampoNumero` (que ya limita a 9999), `CampoFechaPrecision`, `GrupoOpciones` y `AreaTexto`. La ubicación es un `CampoTexto` con `<datalist>`, las sugerencias propias del navegador. El estado empieza sin elegir, para no guardar uno que nadie ha mirado.
 - **Nombre repetido**: al dar de alta o cambiar el nombre, si ya hay otro igual (sin distinguir mayúsculas ni tildes), `DialogoConfirmar` pregunta antes de guardar. Es solo una ayuda del navegador; la API no lo comprueba.
-- **Fotos**: `useSubidasFotos` recibe cómo subir una foto y cómo recargar la ficha, en lugar de saber de animales. `VisorFotos` admite una acción más, «Usar como principal». Se conservan sus pruebas actuales.
+- **Fotos**: la cola de subida pasa a `useColaFotos`, que recibe cómo subir una foto y cómo recargar la ficha, en lugar de saber de animales; `useSubidasFotos` la usa para ellos. Todas las fotos pasan en la cola por `prepararFoto()`, que les quita los metadatos y el GPS. `VisorFotos` admite una acción más, «Usar como principal». Se conservan sus pruebas actuales.
 - **Archivar** pide confirmación con `DialogoConfirmar`; reactivar no.
-- **Historial**: las 10 operaciones más recientes y un botón «Ver todo». Cada cambio se escribe con palabras («Cantidad: 10 → 8»); los no aplicados se marcan con «No se aplicó: había un cambio posterior».
+- **Historial**: las 10 operaciones más recientes y un botón «Ver todo». Cada cambio se escribe con palabras («Cantidad: de 10 a 8»); los no aplicados llevan la etiqueta «No aplicado», lo que se quiso poner y el motivo, con quién lo cambió después, cuándo y con qué valor.
 
 ### 11. Seeder de prueba
 

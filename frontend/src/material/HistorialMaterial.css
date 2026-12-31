@@ -1,0 +1,63 @@
+.historial-material {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-3);
+}
+
+.historial-material__lista {
+  margin: 0;
+  padding: var(--espacio-1) var(--espacio-4);
+  list-style: none;
+  background: var(--color-superficie);
+  border: 1px solid var(--color-borde-tarjeta);
+  border-radius: var(--radio-tarjeta);
+}
+
+.historial-material__entrada {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-1);
+  padding: var(--espacio-3) 0;
+  overflow-wrap: anywhere;
+}
+
+.historial-material__entrada + .historial-material__entrada {
+  border-top: 1px solid var(--color-borde-tarjeta);
+}
+
+.historial-material__linea {
+  font-weight: 600;
+  white-space: pre-line; /* las notas pueden tener varias líneas */
+}
+
+.historial-material__autor {
+  font-size: 0.875rem;
+  color: var(--color-texto-atenuado);
+}
+
+.historial-material__no-aplicado {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--espacio-1);
+  padding: var(--espacio-2) var(--espacio-3);
+  color: var(--color-aviso-texto);
+  background: var(--color-aviso-fondo);
+  border: 1px solid var(--color-aviso-borde);
+  border-radius: var(--radio-pequeno);
+}
+
+.historial-material__motivo {
+  font-size: 0.9375rem;
+}
+
+.historial-material__adelantada {
+  display: flex;
+  gap: var(--espacio-2);
+  font-size: 0.875rem;
+  color: var(--color-aviso-texto);
+}
+
+.historial-material__adelantada svg {
+  flex-shrink: 0;
+}

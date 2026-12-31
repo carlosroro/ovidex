@@ -52,48 +52,48 @@
 
 ## 8. Dinero en el frontend
 
-- [ ] 8.1 Crear `src/utilidades/dinero.js` con `BigInt`: leer un importe escrito, formatearlo en español, convertir un total en precio por unidad, y calcular el valor y las sumas
-- [ ] 8.2 Pruebas: formatos admitidos y no admitidos, miles con cuatro cifras, medio céntimo hacia arriba, «≈», importes máximos y que el total vuelve exacto con todas las cantidades de 1 a 9999 y varios totales
+- [x] 8.1 Crear `src/utilidades/dinero.js` con `BigInt`: leer un importe escrito, formatearlo en español, convertir un total en precio por unidad, y calcular el valor y las sumas
+- [x] 8.2 Pruebas: formatos admitidos y no admitidos, miles con cuatro cifras, medio céntimo hacia arriba, «≈», importes máximos y que el total vuelve exacto con todas las cantidades de 1 a 9999 y varios totales
 
 ## 9. Datos del material en el frontend
 
-- [ ] 9.1 Crear `src/api/materiales.js` (listar, opciones, obtener, crear, cambiar y subir foto) con sus pruebas
-- [ ] 9.2 Pasar el orden por nombre de `LotesProvider` a una utilidad común y crear `MaterialProvider` y `useMaterial()` con `useListaCompleta` y las opciones, con sus pruebas; añadirlo a `App.jsx`
-- [ ] 9.3 Crear las funciones de filtrado, ubicaciones sin repetir, nombre repetido y valor por categoría, con sus pruebas
-- [ ] 9.4 Crear las funciones del formulario: campos que han cambiado, hora posterior al último cambio visto y qué se envía al reintentar, con sus pruebas
+- [x] 9.1 Crear `src/api/materiales.js` (listar, opciones, obtener, crear, cambiar y subir foto) con sus pruebas
+- [x] 9.2 Pasar el orden por nombre de `LotesProvider` a una utilidad común y crear `MaterialProvider` y `useMaterial()` con `useListaCompleta` y las opciones, con sus pruebas; añadirlo a `App.jsx`
+- [x] 9.3 Crear las funciones de filtrado, ubicaciones sin repetir, nombre repetido y valor por categoría, con sus pruebas
+- [x] 9.4 Crear las funciones del formulario: campos que han cambiado, hora posterior al último cambio visto y qué se envía al reintentar, con sus pruebas
 
 ## 10. Almacén y lista
 
-- [ ] 10.1 Sacar de `PestanasRebano` un componente común de pestañas con enlaces, y usarlo en Rebaño y en Almacén
-- [ ] 10.2 Añadir las rutas del Almacén en `App.jsx` y la pantalla vacía de Alimentación
-- [ ] 10.3 Crear la tarjeta de material y la lista con búsqueda, filtros en la dirección y estados de carga, error, vacío y sin resultados
-- [ ] 10.4 Añadir el valor total y el desplegable por categoría, con los materiales sin precio: «Valor del inventario» sin filtros, «Valor de lo mostrado» con búsqueda o filtros, y el aviso al ver los archivados
-- [ ] 10.5 Pruebas de la lista: filtros combinados, volver de una ficha, categoría nueva en la API, valor sin filtros, con filtro, con búsqueda y viendo los archivados
+- [x] 10.1 Sacar de `PestanasRebano` un componente común de pestañas con enlaces, y usarlo en Rebaño y en Almacén
+- [x] 10.2 Añadir las rutas del Almacén en `App.jsx` y la pantalla vacía de Alimentación. Las de alta, edición y ficha se añaden con su pantalla (11.2 y 12.3)
+- [x] 10.3 Crear la tarjeta de material y la lista con búsqueda, filtros en la dirección y estados de carga, error, vacío y sin resultados
+- [x] 10.4 Añadir el valor total y el desplegable por categoría, con los materiales sin precio: «Valor del inventario» sin filtros, «Valor de lo mostrado» con búsqueda o filtros, y el aviso al ver los archivados
+- [x] 10.5 Pruebas de la lista: filtros combinados, volver de una ficha, categoría nueva en la API, valor sin filtros, con filtro, con búsqueda y viendo los archivados
 
 ## 11. Formulario
 
-- [ ] 11.1 Crear el campo de precio (por unidad o por el total, conversión al cambiar de modo y resultado al momento) con sus pruebas
-- [ ] 11.2 Crear el formulario de alta y edición con los componentes existentes, sugerencias de ubicación y errores por campo
-- [ ] 11.3 Añadir el aviso de nombre repetido con `DialogoConfirmar`
-- [ ] 11.4 Conectar el guardado: solo lo cambiado, reintento con el mismo envío, alta corregida que sí había llegado y aviso de campos sin aplicar
-- [ ] 11.5 Pruebas del formulario: alta, edición de un campo, sin cambios, precio sin tocar al cambiar la cantidad, error de conexión y reintentos
+- [x] 11.1 Crear el campo de precio (por unidad o por el total, conversión al cambiar de modo y resultado al momento) con sus pruebas
+- [x] 11.2 Crear el formulario de alta y edición con los componentes existentes, sugerencias de ubicación y errores por campo, y añadir sus rutas en `App.jsx`
+- [x] 11.3 Añadir el aviso de nombre repetido con `DialogoConfirmar`
+- [x] 11.4 Conectar el guardado: solo lo cambiado, reintento con el mismo envío, alta corregida que sí había llegado y paso a la ficha de los campos sin aplicar (los avisa la ficha, 12.3)
+- [x] 11.5 Pruebas del formulario: alta, edición de un campo, sin cambios, precio sin tocar al cambiar la cantidad, error de conexión y reintentos
 
 ## 12. Ficha, fotos e historial
 
-- [ ] 12.1 Generalizar `useSubidasFotos` para que reciba cómo subir y cómo recargar, y adaptar la ficha del animal y el recorrido sin fotos sin cambiar lo que comprueban sus pruebas
-- [ ] 12.2 Añadir a `VisorFotos` la acción opcional «Usar como principal», con sus pruebas
-- [ ] 12.3 Crear la ficha con los datos, los importes y los estados de carga, error e inexistente
-- [ ] 12.4 Añadir archivar, con `DialogoConfirmar`, y reactivar
-- [ ] 12.5 Añadir la galería y la foto principal, tratando como borrada una foto que ya no existe
-- [ ] 12.6 Añadir el historial con palabras, los cambios no aplicados, la hora adelantada y «Ver todo»
-- [ ] 12.7 Pruebas de la ficha: datos, archivar, cancelar, fallo de conexión, foto principal e historial
+- [x] 12.1 Generalizar `useSubidasFotos` para que reciba cómo subir y cómo recargar, y adaptar la ficha del animal y el recorrido sin fotos sin cambiar lo que comprueban sus pruebas
+- [x] 12.2 Añadir a `VisorFotos` la acción opcional «Usar como principal», con sus pruebas
+- [x] 12.3 Crear la ficha con los datos, los importes y los estados de carga, error e inexistente, y añadir su ruta en `App.jsx`. Avisar de los campos sin aplicar que pasa el formulario
+- [x] 12.4 Añadir archivar, con `DialogoConfirmar`, y reactivar
+- [x] 12.5 Añadir la galería y la foto principal, tratando como borrada una foto que ya no existe
+- [x] 12.6 Añadir el historial con palabras, los cambios no aplicados, la hora adelantada y «Ver todo»
+- [x] 12.7 Pruebas de la ficha: datos, archivar, cancelar, fallo de conexión, foto principal e historial
 
 ## 13. Comprobación final
 
-- [ ] 13.1 Ejecutar `npm test`, `npm run lint`, `npm run format:check`, `npm run build` y `php artisan test`
-- [ ] 13.2 Probar a mano en el navegador, en modo claro y oscuro: alta con precio por el total, cambio de cantidad, filtros, fotos, cambio de nombre con fotos, archivar y reactivar
-- [ ] 13.3 Probar con dos usuarios a la vez: campos distintos y el mismo campo
-- [ ] 13.4 Probar un guardado con el servidor parado y reintentar al encenderlo, comprobando que no se duplica
-- [ ] 13.5 Añadir una categoría de prueba en `CategoriaMaterial`, comprobar que aparece en toda la app sin tocar nada más, y quitarla
-- [ ] 13.6 Revisar que no hay datos reales en el código, las pruebas ni el seeder
-- [ ] 13.7 Anotar en `docs/comprobaciones-movil.md` lo que hay que probar en un móvil real: teclado del precio, sugerencias de ubicación y cámara
+- [x] 13.1 Ejecutar `npm test`, `npm run lint`, `npm run format:check`, `npm run build` y `php artisan test`
+- [x] 13.2 Probar a mano en el navegador, en modo claro y oscuro: alta con precio por el total, cambio de cantidad, filtros, fotos, cambio de nombre con fotos, archivar y reactivar
+- [x] 13.3 Probar con dos usuarios a la vez: campos distintos y el mismo campo
+- [x] 13.4 Probar un guardado con el servidor parado y reintentar al encenderlo, comprobando que no se duplica
+- [x] 13.5 Añadir una categoría de prueba en `CategoriaMaterial`, comprobar que aparece en toda la app sin tocar nada más, y quitarla
+- [x] 13.6 Revisar que no hay datos reales en el código, las pruebas ni el seeder
+- [x] 13.7 Anotar en `docs/comprobaciones-movil.md` lo que hay que probar en un móvil real: teclado del precio, sugerencias de ubicación y cámara

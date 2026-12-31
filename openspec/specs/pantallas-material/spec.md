@@ -1,5 +1,8 @@
-## ADDED Requirements
+# pantallas-material Specification
 
+## Purpose
+Consultar y gestionar el inventario de material desde el móvil: lista con buscador, filtros y valor de lo que se ve, ficha de cada material con sus fotos y su historial contado con palabras, archivado y reactivación, y formulario para crearlo y editarlo con el precio por unidad o por el total, sin perder lo escrito ni duplicar si falla la conexión y avisando de los cambios que no se aplican.
+## Requirements
 ### Requirement: Lista de material
 La pestaña Material del Almacén (`/almacen`) SHALL mostrar los materiales no archivados ordenados por nombre y un botón "Nuevo material". Cada material MUST ser un enlace a su ficha con la miniatura de su foto principal (o un icono si no tiene fotos), su nombre, su categoría, su cantidad, su ubicación si la tiene, su valor total o "Sin precio", y una etiqueta de aviso si su estado es "Para reparar".
 
@@ -107,11 +110,15 @@ Al pulsar "Archivar", la app SHALL pedir confirmación en un diálogo con el nom
 - **THEN** ve un aviso de error, el material sigue sin archivar y la sesión sigue iniciada
 
 ### Requirement: Galería y foto principal en la ficha
-La ficha SHALL tener una galería con el mismo funcionamiento que la de los animales: hacer o elegir varias fotos, prepararlas en el móvil, subirlas de una en una con "Reintentar" si fallan, verlas a pantalla completa y borrarlas con confirmación. En el visor, cada foto MUST poder marcarse como principal con "Usar como principal", salvo la que ya lo es, que MUST indicarlo. Al borrar una foto que otra persona ya había borrado, MUST tratarse como borrada, sin error.
+La ficha SHALL tener una galería con el mismo funcionamiento que la de los animales: hacer o elegir varias fotos, prepararlas en el móvil, subirlas de una en una con "Reintentar" si fallan, verlas a pantalla completa y borrarlas con confirmación. Ninguna foto MUST subirse con los metadatos ni la ubicación GPS del archivo original. En el visor, cada foto MUST poder marcarse como principal con "Usar como principal", salvo la que ya lo es, que MUST indicarlo. Al borrar una foto que otra persona ya había borrado, MUST tratarse como borrada, sin error.
 
 #### Scenario: Añadir la primera foto
 - **WHEN** el usuario añade una foto a un material sin fotos
 - **THEN** aparece en la galería y como foto principal, también en la lista
+
+#### Scenario: Foto con ubicación GPS
+- **WHEN** el usuario añade una foto cuyo archivo lleva metadatos EXIF con GPS
+- **THEN** ni la foto ni la miniatura que se envían los contienen
 
 #### Scenario: Cambiar la principal
 - **WHEN** el usuario abre otra foto y pulsa "Usar como principal"
@@ -122,19 +129,19 @@ La ficha SHALL tener una galería con el mismo funcionamiento que la de los anim
 - **THEN** desaparece de la galería y el historial lo indica
 
 ### Requirement: Historial en la ficha
-La ficha SHALL mostrar el historial del material, de lo más reciente a lo más antiguo, con el autor, la fecha y la hora del móvil en que se hizo, y lo que cambió escrito con palabras ("Cantidad: 10 → 8"). MUST mostrar las 10 operaciones más recientes y un botón "Ver todo" si hay más. Los cambios no aplicados MUST marcarse con "No se aplicó: había un cambio posterior", y los hechos con la hora del móvil adelantada, con un aviso. Los campos enviados cuyo valor no cambió MUST NOT mostrarse.
+La ficha SHALL mostrar el historial del material, de lo más reciente a lo más antiguo, con el autor, la fecha y la hora del móvil en que se hizo, y lo que cambió escrito con palabras ("Cantidad: de 10 a 8"). MUST mostrar las 10 operaciones más recientes y un botón "Ver todo" si hay más. Los cambios no aplicados MUST distinguirse con la etiqueta "No aplicado", no solo con el color, y decir qué se quiso poner y por qué no se aplicó: quién lo cambió después, cuándo y con qué valor, o que la foto elegida ya se había borrado. Los hechos con la hora del móvil adelantada MUST llevar un aviso. Los campos enviados cuyo valor no cambió MUST NOT mostrarse.
 
 #### Scenario: Cambio de varios campos
 - **WHEN** alguien ha cambiado a la vez la cantidad y la ubicación
 - **THEN** se ve una sola entrada con las dos líneas, su autor y su hora
 
 #### Scenario: Cambio no aplicado
-- **WHEN** un cambio de cantidad perdió frente a otro posterior
-- **THEN** aparece en el historial marcado con "No se aplicó: había un cambio posterior"
+- **WHEN** un cambio de cantidad a 8 perdió frente a otro posterior que puso 9
+- **THEN** aparece con la etiqueta "No aplicado", "Cantidad: se quiso poner 8" y el motivo, con quién puso 9 y cuándo
 
 #### Scenario: Cambio de precio
 - **WHEN** el precio pasa de 10 € a 12,50 € por unidad
-- **THEN** se ve "Precio por unidad: 10,00 € → 12,50 €"
+- **THEN** se ve "Precio por unidad: de 10,00 € a 12,50 €"
 
 ### Requirement: Formulario de material
 La app SHALL tener un formulario para crear (`/almacen/material/nuevo`, título "Nuevo material") y editar (`/almacen/material/:id/editar`, título "Editar material") con los campos nombre, categoría, cantidad, ubicación, estado, fecha de compra, precio y notas. La ubicación MUST sugerir las ya usadas y permitir escribir otra. El estado MUST empezar sin elegir en el alta. Al guardar, MUST comprobar antes los campos obligatorios, llevar el foco al primero con error y no llamar a la API. Mientras se guarda, el botón MUST desactivarse y decir "Guardando…". Al terminar MUST abrirse la ficha, y el botón atrás MUST NOT volver al formulario. Los errores de la API MUST mostrarse en su campo, y los de conexión, en un aviso que conserva lo escrito sin cerrar la sesión.
@@ -156,7 +163,7 @@ La app SHALL tener un formulario para crear (`/almacen/material/nuevo`, título 
 - **THEN** el formulario muestra un aviso de error con "Reintentar" en lugar de listas vacías
 
 ### Requirement: Precio por unidad o por el total
-El formulario SHALL permitir elegir entre "Por unidad" y "Por el total" y mostrar, según se escribe, el precio por unidad y el valor total resultantes. MUST aceptar la coma como separador decimal, el punto como separador de miles y, si es el único separador y le siguen una o dos cifras, el punto como decimal. Un total MUST admitir como mucho dos decimales, y un precio por unidad, seis. Un importe que no se entienda MUST dar error sin llamar a la API. Cambiar de modo MUST NOT cambiar el importe. Si el usuario no toca el precio, MUST NOT enviarse, aunque cambie la cantidad.
+El formulario SHALL permitir elegir entre "Por unidad" y "Por el total" y mostrar, según se escribe, el precio por unidad y el valor total resultantes. MUST aceptar la coma como separador decimal, el punto como separador de miles y, si es el único separador y le siguen una o dos cifras, el punto como decimal. Un total MUST admitir como mucho dos decimales, y un precio por unidad, seis. Un importe que no se entienda MUST dar error sin llamar a la API. Cambiar de modo MUST NOT cambiar el importe. Al cambiar la cantidad MUST mantenerse el último importe escrito, por unidad o por el total, aunque después se haya mirado el otro modo, y recalcularse el otro. Si el usuario no toca el precio, MUST NOT enviarse, aunque cambie la cantidad.
 
 #### Scenario: Escribir el total
 - **WHEN** el usuario pone 4 unidades, elige "Por el total" y escribe "1.234,50"
@@ -174,12 +181,16 @@ El formulario SHALL permitir elegir entre "Por unidad" y "Por el total" y mostra
 - **WHEN** el usuario escribe "12,5,0"
 - **THEN** el campo muestra un error y no se llama a la API
 
+#### Scenario: El total escrito se mantiene
+- **WHEN** en un alta el usuario escribe un total de 100 €, mira "Por unidad" y después cambia la cantidad de 1 a 3
+- **THEN** el total sigue siendo 100,00 € y el precio por unidad pasa a ≈ 33,33 €
+
 #### Scenario: Cambiar solo la cantidad
 - **WHEN** el usuario edita un material guardado con un total de 100 € por 3 unidades y cambia solo la cantidad a 2
 - **THEN** el total que se ve pasa a 66,67 € y solo se envía la cantidad
 
 ### Requirement: Enviar solo lo que ha cambiado
-Al editar, la app SHALL enviar solo los campos cuyo valor es distinto del que se cargó. Si no ha cambiado ninguno, MUST volver a la ficha sin llamar a la API. La hora del cambio MUST ser posterior a la del último cambio que el usuario tenía delante. Si algún campo no se aplica porque otra persona lo cambió después, la ficha MUST avisarlo indicando qué campos son.
+Al editar, la app SHALL enviar solo los campos cuyo valor es distinto del que se cargó. Si no ha cambiado ninguno, MUST volver a la ficha sin llamar a la API. La hora del cambio MUST ser posterior a la del último cambio que el usuario tenía delante. Si algún campo no se aplica porque otra persona lo cambió después, la ficha MUST avisarlo indicando qué campos son, qué valor ha quedado en cada uno y quién lo puso. El aviso MUST NOT volver a salir al recargar la página.
 
 #### Scenario: Un solo campo
 - **WHEN** el usuario cambia solo la ubicación y guarda
@@ -195,7 +206,7 @@ Al editar, la app SHALL enviar solo los campos cuyo valor es distinto del que se
 
 #### Scenario: Campo no aplicado
 - **WHEN** el servidor responde que la cantidad no se ha aplicado
-- **THEN** la ficha se abre con los datos actuales y un aviso que nombra la cantidad
+- **THEN** la ficha se abre con los datos actuales y un aviso como "Cantidad: ha quedado 9", con quién la cambió y cuándo
 
 ### Requirement: Reintentar sin duplicar
 Si un guardado falla sin respuesta o con un error del servidor, al reintentar sin cambiar nada la app SHALL enviar el mismo identificador, la misma hora y los mismos datos. Si el usuario modifica algo antes de reintentar una edición, MUST enviarse con un identificador y una hora nuevos. Si lo modifica antes de reintentar un alta que sí había llegado, MUST enviar las diferencias como un cambio, sin crear otro material.
@@ -233,3 +244,4 @@ La app SHALL obtener la lista completa de materiales una sola vez y conservarla 
 #### Scenario: Sin conexión
 - **WHEN** no se puede conectar con el servidor al cargar la lista
 - **THEN** ve un aviso de error con "Reintentar" y sigue con la sesión iniciada
+

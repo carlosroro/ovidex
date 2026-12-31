@@ -1,5 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, RefreshCw, Trash2, X } from 'lucide-react'
+import {
+  ChevronLeft,
+  ChevronRight,
+  RefreshCw,
+  Star,
+  Trash2,
+  X,
+} from 'lucide-react'
 import Aviso from '../componentes/Aviso.jsx'
 import Boton from '../componentes/Boton.jsx'
 import { formatearFecha } from '../utilidades/fechas.js'
@@ -20,6 +27,9 @@ const DESLIZAMIENTO_MINIMO = 50
  *   cara o el costado.
  * - alBorrar(foto): borra una foto de la galería; devuelve una promesa que
  *   falla si no se ha podido borrar.
+ * - principal: { id, alElegir(foto) } si la ficha tiene foto principal
+ *   (opcional; el material). "id" es el de la actual y alElegir devuelve una
+ *   promesa que falla si no se ha podido cambiar.
  *
  * Se pasa de foto con los botones, con las flechas del teclado o deslizando
  * el dedo. Escape o "Cerrar" lo cierran y el foco vuelve a la foto pulsada.
@@ -31,6 +41,7 @@ function VisorFotos({
   alCerrar,
   alSustituir,
   alBorrar,
+  principal,
 }) {
   const dialogo = useRef(null)
   const inicioDeslizamiento = useRef(null)
@@ -151,6 +162,7 @@ function VisorFotos({
             foto={foto}
             alSustituir={alSustituir}
             alBorrar={alBorrar}
+            principal={principal}
           />
         </>
       )}
@@ -160,16 +172,20 @@ function VisorFotos({
 
 /*
  * Datos de la foto (tipo, fecha y autor) y sus acciones: "Sustituir" en cara
- * y costado, "Borrar" (con confirmación) en la galería.
+ * y costado, "Borrar" (con confirmación) en la galería y, si la ficha tiene
+ * foto principal, "Usar como principal".
  * Lleva key={foto.id}: al cambiar de foto empieza de cero (sin confirmación
  * pendiente ni error).
  */
-function PieVisor({ foto, alSustituir, alBorrar }) {
+function PieVisor({ foto, alSustituir, alBorrar, principal }) {
   const [eligiendo, setEligiendo] = useState(false)
   const [confirmando, setConfirmando] = useState(false)
   const [borrando, setBorrando] = useState(false)
   const [errorAlBorrar, setErrorAlBorrar] = useState(false)
+  const [eligiendoPrincipal, setEligiendoPrincipal] = useState(false)
+  const [errorPrincipal, setErrorPrincipal] = useState(false)
 
+  const esPrincipal = principal?.id === foto.id
   const deGaleria = foto.tipo === 'galeria'
   const fecha = formatearFecha(foto.tomada_el)
   const autor = foto.autor?.nombre
@@ -187,6 +203,19 @@ function PieVisor({ foto, alSustituir, alBorrar }) {
     }
   }
 
+  async function usarComoPrincipal() {
+    if (esPrincipal || eligiendoPrincipal) return
+    setEligiendoPrincipal(true)
+    setErrorPrincipal(false)
+    try {
+      await principal.alElegir(foto)
+    } catch {
+      setErrorPrincipal(true)
+    } finally {
+      setEligiendoPrincipal(false)
+    }
+  }
+
   return (
     <div className="visor-fotos__pie">
       <div className="visor-fotos__datos">
@@ -196,6 +225,15 @@ function PieVisor({ foto, alSustituir, alBorrar }) {
 
       {errorAlBorrar && (
         <Aviso variante="error" titulo="No se ha podido borrar la foto">
+          Comprueba la conexión y vuelve a intentarlo.
+        </Aviso>
+      )}
+
+      {errorPrincipal && (
+        <Aviso
+          variante="error"
+          titulo="No se ha podido cambiar la foto principal"
+        >
           Comprueba la conexión y vuelve a intentarlo.
         </Aviso>
       )}
@@ -227,6 +265,23 @@ function PieVisor({ foto, alSustituir, alBorrar }) {
         </div>
       ) : (
         <div className="visor-fotos__acciones">
+          {/* Sigue siendo el mismo botón cuando ya lo es, solo que no hace
+              nada: si desapareciera al pulsarlo, se perdería el foco y las
+              flechas del teclado dejarían de pasar las fotos */}
+          {principal && (
+            <Boton
+              variante="secundario"
+              icono={Star}
+              aria-disabled={esPrincipal || eligiendoPrincipal}
+              onClick={usarComoPrincipal}
+            >
+              {esPrincipal
+                ? 'Es la foto principal'
+                : eligiendoPrincipal
+                  ? 'Guardando…'
+                  : 'Usar como principal'}
+            </Boton>
+          )}
           {deGaleria ? (
             <Boton
               variante="peligro"

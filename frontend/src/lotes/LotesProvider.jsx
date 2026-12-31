@@ -1,18 +1,8 @@
 import { useMemo } from 'react'
 import { listarLotes } from '../api/lotes.js'
 import { useListaCompleta } from '../hooks/useListaCompleta.js'
+import { porNombre } from '../utilidades/texto.js'
 import { LotesContext } from './contexto.js'
-
-/*
- * Orden por nombre, como en castellano: sin distinguir mayúsculas ni tildes
- * ("sensitivity: base") y con los números en su orden natural
- * ("Lote 2" antes que "Lote 10").
- */
-const comparador = new Intl.Collator('es', {
-  sensitivity: 'base',
-  numeric: true,
-})
-const porNombre = (a, b) => comparador.compare(a.nombre, b.nombre)
 
 /*
  * Guarda en memoria la lista completa de lotes (activos y archivados) y la

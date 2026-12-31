@@ -1,7 +1,7 @@
 # navegacion Specification
 
 ## Purpose
-Permitir moverse entre las secciones principales de la app con rutas propias, una barra de navegación inferior y un menú de acciones frecuentes, con el conteo, el alta y la baja ya disponibles; la sección Más reúne la carga del censo desde una hoja de cálculo, los ajustes y el estado de la conexión.
+Permitir moverse entre las secciones principales de la app con rutas propias, una barra de navegación inferior y un menú de acciones frecuentes, con el conteo, el alta y la baja ya disponibles; la sección Almacén se divide en Material y Alimentación (todavía sin contenido), y la sección Más reúne la carga del censo desde una hoja de cálculo, los ajustes y el estado de la conexión.
 ## Requirements
 ### Requirement: Rutas de las secciones principales
 La app SHALL tener una dirección (ruta) propia para cada sección principal: Inicio (`/`), Rebaño (`/rebano`), Almacén (`/almacen`) y Más (`/mas`). Con la sesión iniciada, abrir o recargar cualquiera de esas direcciones MUST mostrar directamente su pantalla. Sin sesión, MUST llevar antes al login.
@@ -23,11 +23,11 @@ La app SHALL tener una dirección (ruta) propia para cada sección principal: In
 - **THEN** se muestra el login y, tras entrar, la sección que había abierto
 
 ### Requirement: Pantallas vacías preparadas
-Las secciones principales que aún no tienen contenido (Inicio y Almacén) SHALL mostrar su cabecera con el título de la sección y un mensaje de que el contenido llegará más adelante. Estas pantallas MUST NOT mostrar datos reales ni de ejemplo.
+Las pantallas que aún no tienen contenido (Inicio y la pestaña Alimentación del Almacén) SHALL mostrar su cabecera con el título de la sección y un mensaje de que el contenido llegará más adelante. Estas pantallas MUST NOT mostrar datos reales ni de ejemplo.
 
-#### Scenario: Pantalla de Almacén vacía
-- **WHEN** el usuario entra en Almacén
-- **THEN** ve el título "Almacén" y un mensaje indicando que la sección aún no tiene contenido
+#### Scenario: Pestaña Alimentación vacía
+- **WHEN** el usuario entra en la pestaña Alimentación del Almacén
+- **THEN** ve el título "Almacén" y un mensaje indicando que la alimentación llegará más adelante
 
 ### Requirement: Barra de navegación inferior
 La app SHALL mostrar en todas las pantallas, excepto en la de login, una barra de navegación fija en la parte inferior con, en este orden: Inicio, Rebaño, el botón central "Registrar", Almacén y Más. Cada sección MUST ser un enlace con icono y texto, y la sección actual MUST destacarse visualmente y marcarse como página actual para los lectores de pantalla.
@@ -159,4 +159,19 @@ La sección Rebaño SHALL tener, además de la lista de animales (`/rebano`), la
 #### Scenario: Recargar un día del historial
 - **WHEN** el usuario con sesión está en el detalle de un día del historial y recarga la página
 - **THEN** sigue viendo el detalle de ese día
+
+### Requirement: Subpantallas del Almacén
+La sección Almacén SHALL tener dos pestañas con su propia dirección, Material (`/almacen`) y Alimentación (`/almacen/alimentacion`), y las direcciones del alta de un material (`/almacen/material/nuevo`), de su ficha (`/almacen/material/:id`) y de su edición (`/almacen/material/:id/editar`). Con la sesión iniciada, abrir o recargar cualquiera de ellas MUST mostrar directamente su pantalla, y en todas MUST aparecer "Almacén" destacado en la barra de navegación. La pestaña actual MUST marcarse como página actual para los lectores de pantalla.
+
+#### Scenario: Cambiar de pestaña
+- **WHEN** el usuario está en Material y pulsa "Alimentación"
+- **THEN** se abre `/almacen/alimentacion`, y el botón atrás vuelve a Material
+
+#### Scenario: Recargar una ficha de material
+- **WHEN** el usuario con sesión está en la ficha de un material y recarga la página
+- **THEN** sigue viendo esa ficha y "Almacén" aparece destacado en la barra
+
+#### Scenario: Alta de un material
+- **WHEN** el usuario con sesión abre `/almacen/material/nuevo`
+- **THEN** ve el formulario de alta, no la ficha de un material
 
