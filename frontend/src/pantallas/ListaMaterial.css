@@ -1,0 +1,40 @@
+.lista-material__cargando {
+  padding: var(--espacio-6) 0;
+  text-align: center;
+  color: var(--color-texto-atenuado);
+}
+
+.lista-material__bloque {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-4);
+}
+
+/* Título de la lista y, a la derecha, cuántos se ven */
+.lista-material__cabecera {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--espacio-3);
+}
+
+.lista-material__total {
+  font-size: 0.9375rem;
+  color: var(--color-texto-atenuado);
+}
+
+/* De dos en dos también en el móvil, para que la lista no quede muy abajo */
+.lista-material__filtros {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--espacio-3);
+}
+
+.lista-material__lista {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

@@ -5,6 +5,7 @@ namespace Tests\Soporte;
 use App\Enums\TipoFoto;
 use App\Models\Animal;
 use App\Models\Foto;
+use App\Models\Material;
 use App\Models\User;
 use App\Servicios\AlmacenFotos;
 use Illuminate\Filesystem\FilesystemAdapter;
@@ -52,6 +53,19 @@ trait FotosDePrueba
 
         return $this->withHeader('Accept', 'application/json')
             ->post("/api/animales/{$id}/fotos", $datos);
+    }
+
+    /**
+     * Igual, a un material.
+     *
+     * @param  array<string, mixed>  $datos
+     */
+    protected function subirFotoMaterial(Material|string $material, array $datos): TestResponse
+    {
+        $id = $material instanceof Material ? $material->id : $material;
+
+        return $this->withHeader('Accept', 'application/json')
+            ->post("/api/materiales/{$id}/fotos", $datos);
     }
 
     /**

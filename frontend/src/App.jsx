@@ -4,16 +4,20 @@ import CensoProvider from './censo/CensoProvider.jsx'
 import Marco from './componentes/Marco.jsx'
 import ConteosProvider from './conteos/ConteosProvider.jsx'
 import LotesProvider from './lotes/LotesProvider.jsx'
+import MaterialProvider from './material/MaterialProvider.jsx'
 import Ajustes from './pantallas/Ajustes.jsx'
-import Almacen from './pantallas/Almacen.jsx'
+import Alimentacion from './pantallas/Alimentacion.jsx'
 import Conteo from './pantallas/Conteo.jsx'
 import EstadoConexion from './pantallas/EstadoConexion.jsx'
 import FichaAnimal from './pantallas/FichaAnimal.jsx'
+import FichaMaterial from './pantallas/FichaMaterial.jsx'
 import FormularioAnimal from './pantallas/FormularioAnimal.jsx'
 import FormularioBaja from './pantallas/FormularioBaja.jsx'
 import FormularioLote from './pantallas/FormularioLote.jsx'
+import FormularioMaterial from './pantallas/FormularioMaterial.jsx'
 import Inicio from './pantallas/Inicio.jsx'
 import ListaLotes from './pantallas/ListaLotes.jsx'
+import ListaMaterial from './pantallas/ListaMaterial.jsx'
 import Login from './pantallas/Login.jsx'
 import Mas from './pantallas/Mas.jsx'
 import NoEncontrada from './pantallas/NoEncontrada.jsx'
@@ -33,9 +37,10 @@ const CargaCenso = lazy(() => import('./pantallas/CargaCenso.jsx'))
  * - /login va suelta, sin barra inferior.
  * - El resto cuelga de <RutaProtegida> (sin sesión, lleva al login) y de
  *   <Marco>, que pinta la barra inferior y coloca cada pantalla en su <Outlet />.
- * - <CensoProvider> y <LotesProvider> guardan la lista del censo y la de
- *   lotes para todas esas pantallas. Al estar dentro de <RutaProtegida>, al
- *   cerrarse la sesión desaparecen y las listas se olvidan.
+ * - <CensoProvider>, <LotesProvider> y <MaterialProvider> guardan la lista
+ *   del censo, la de lotes y la de material para todas esas pantallas. Al
+ *   estar dentro de <RutaProtegida>, al cerrarse la sesión desaparecen y las
+ *   listas se olvidan.
  * - <ConteosProvider> guarda los conteos de hoy y lo que se ha contado sin
  *   guardar, para no perderlo al ir a otra pantalla y volver.
  */
@@ -49,7 +54,9 @@ function App() {
             <CensoProvider>
               <LotesProvider>
                 <ConteosProvider>
-                  <Marco />
+                  <MaterialProvider>
+                    <Marco />
+                  </MaterialProvider>
                 </ConteosProvider>
               </LotesProvider>
             </CensoProvider>
@@ -90,7 +97,16 @@ function App() {
               <Route path=":loteId/editar" element={<FormularioLote />} />
             </Route>
           </Route>
-          <Route path="almacen" element={<Almacen />} />
+          <Route path="almacen">
+            <Route index element={<ListaMaterial />} />
+            <Route path="alimentacion" element={<Alimentacion />} />
+            <Route path="material/nuevo" element={<FormularioMaterial />} />
+            <Route path="material/:id" element={<FichaMaterial />} />
+            <Route
+              path="material/:id/editar"
+              element={<FormularioMaterial />}
+            />
+          </Route>
           <Route path="mas">
             <Route index element={<Mas />} />
             <Route

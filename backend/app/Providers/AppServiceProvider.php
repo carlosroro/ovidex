@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\Animal;
+use App\Models\Material;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\ServiceProvider;
 
@@ -28,6 +29,7 @@ class AppServiceProvider extends ServiceProvider
         // un modelo que no está en esta lista.
         Relation::enforceMorphMap([
             'animal' => Animal::class,
+            'material' => Material::class,
         ]);
     }
 }

@@ -249,3 +249,88 @@ El escenario 2 debe terminar con `vale el de las 19:40 → FALLO`: ganaría el q
 ### Lo que enseñó esta comprobación
 
 La primera versión solo repetía la operación con el error de clave repetida (`UniqueConstraintViolationException`, 1062). Pero el servicio busca primero si el UUID ya existe, y esa lectura fija lo que la transacción ve (ver la sección de bajas). Al insertar después de esperar, MariaDB no responde con el 1062, sino con el **1020** ("Record has changed since last read"), y la API devolvía un 500. Ahora el servicio repite la operación una vez con cualquiera de los dos. La repetición es una transacción nueva, que ya ve la fila guardada y la trata como un reenvío.
+
+## Concurrencia de material (`concurrencia-material.php`)
+
+### Qué comprueba
+
+Que las peticiones de material que llegan a la vez ni se duplican, ni se pierden, ni dan error:
+
+1. **La misma alta llega dos veces** (un reenvío). La segunda espera, responde 200 y hay un solo material.
+2. **El mismo cambio llega dos veces**. La segunda espera, responde 200 y el historial tiene un solo cambio.
+3. **Dos personas cambian campos distintos**. Se quedan los dos cambios.
+4. **Dos personas cambian el mismo campo y llega primero el que se hizo más tarde**. Vale ese, y la segunda petición indica que el suyo no se ha aplicado.
+5. **Una foto llega mientras otra persona cambia el nombre**. La foto queda en la carpeta del nombre nuevo y se ve, igual que la que ya había.
+
+La "petición 1" usa el servicio `Materiales` de verdad dentro de una transacción que el script deja abierta. La "petición 2" es un segundo proceso de PHP (`concurrencia-material-hijo.php`) que llama **a la API de verdad** (rutas, validación y controladores), con la sesión del usuario de prueba.
+
+### Cómo se ejecuta
+
+Con la base de datos de desarrollo en marcha (`docker compose -p ovidex-dev up -d`), desde la carpeta `backend`:
+
+```powershell
+php artisan tinker --execute="require 'tests/Manual/concurrencia-material.php';"
+```
+
+Tarda menos de un minuto. El resultado correcto es:
+
+```
+1. La misma alta
+   Petición 2 esperando: sí, en «insert into `materiales` (`id`, `nombre`, …»
+   Petición 2: RESULTADO: hecho (200) → OK
+   Final: 1 material y 1 alta en el historial → OK
+2. El mismo cambio
+   Petición 2 esperando: sí, en «select * from `materiales` where `materiales`.`id` = ? limit 1 for update»
+   Petición 2: RESULTADO: hecho (200; sin aplicar: nada) → OK
+   Final: cantidad 8, 1 cambio(s) en el historial → OK
+3. Campos distintos
+   Petición 2 esperando: sí, en «select * from `materiales` … for update»
+   Petición 2: RESULTADO: hecho (200; sin aplicar: nada) → OK
+   Final: cantidad 8, «Nave de prueba 2», 2 cambio(s) en el historial → OK
+4. El mismo campo: llega primero el hecho más tarde
+   Petición 2 esperando: sí, en «select * from `materiales` … for update»
+   Petición 2: RESULTADO: hecho (200; sin aplicar: cantidad) → OK
+   Final: cantidad 9, 2 cambio(s) en el historial → OK
+5. Una foto mientras se cambia el nombre
+   Petición 2 esperando: sí, en «select * from `materiales` … for update»
+   Petición 2: RESULTADO: hecho (201) → OK
+   Final: se ven 2 de 2 fotos, en 1 carpeta(s) → OK
+```
+
+Solo se ejecuta si `APP_ENV=local` y la conexión es MariaDB o MySQL. Usa la conexión del `.env`; no lleva credenciales escritas.
+
+### Qué crea y qué borra
+
+- Crea **un usuario** (`prueba_concurrencia_xxxxxx`), **cinco materiales** (`Material prueba concurrencia xxxxxx`) con su historial, y **dos fotos**, que son rectángulos de color.
+- Las fotos van a una carpeta propia dentro de la temporal del sistema (`ovidex-concurrencia-xxxxxx`), nunca a la de `FOTOS_RUTA`.
+- Al terminar, también si algo falla, borra **solo eso**, buscándolo por su identificador.
+
+### Contrapruebas (para ver que la comprobación detecta el error)
+
+Haz cada una por separado en `app/Servicios/Materiales.php` y **deja el código como estaba** al terminar (vuelve a ejecutar el script para confirmar que todo sale `OK`).
+
+**A. Sin repetir el alta cuando otra petición se adelanta.** En `crear()`, cambia la condición del `catch` para que lance siempre el error:
+
+```php
+if (true) {
+    throw $e;
+}
+```
+
+En el escenario 1, la petición 2 termina con `error (500: … 1020 Record has changed since last read …) → FALLO`. El material sigue guardado una sola vez gracias a la clave primaria, pero el móvil recibiría un error por un alta que sí está guardada.
+
+**B. Sin bloquear el material.** En `cambiar()`, quita `->lockForUpdate()`:
+
+```php
+$material = Material::whereKey($material->id)->firstOrFail();
+```
+
+En los escenarios 2, 3 y 4, la petición 2 ya no espera en el bloqueo, sino en el `update`, y termina con el error 1020. En el 3 y el 4, además, su cambio se pierde: `1 cambio(s) en el historial → FALLO`.
+
+**C. Calcular la carpeta con el material sin releer.** En `subirFoto()`, bloquea pero no uses el resultado:
+
+```php
+Material::whereKey($material->id)->lockForUpdate()->firstOrFail();
+```
+
+El escenario 5 responde 201, pero termina con `se ven 1 de 2 fotos, en 2 carpeta(s) → FALLO`: la foto nueva se ha guardado en la carpeta del nombre antiguo.

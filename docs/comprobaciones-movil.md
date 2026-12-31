@@ -66,3 +66,19 @@ Cambio de OpenSpec `conteo-diario`. Desde el PC se prueba en el navegador, en mo
 - [ ] **Salir y volver a la app**: con un lote sin guardar, cambiar a otra app o bloquear el móvil un rato y volver. Lo escrito sigue ahí y se ve lo que haya contado la otra persona.
 - [ ] **Guardar sin cobertura**: perder la wifi con lotes sin guardar, pulsar "Guardar" y repetirlo al recuperarla. No se pierde ni se duplica ningún conteo.
 - [ ] **Botón o gesto atrás del sistema** (Android): con la hoja "Corregir" abierta, atrás la cierra sin guardar; desde un día del historial, atrás vuelve al mismo periodo.
+
+## Material
+
+Cambio de OpenSpec `material`. Desde el PC se prueba en el navegador, en modo claro y oscuro, con dos usuarios a la vez y con el servidor parado (tareas 13.2 a 13.4).
+
+- [ ] **Teclado del precio**: al tocar el importe se abre el teclado numérico con decimales. Si solo ofrece el punto, `12.50` se entiende como 12,50 €; con coma, también.
+- [ ] **Cantidad**: al tocar el número se abre el teclado numérico con todo seleccionado, y al pulsar − o + varias veces seguidas cuenta todas y no amplía la página.
+- [ ] **Sugerencias de ubicación**: al escribir en "Ubicación" aparecen las ya usadas (cada móvil las enseña a su manera, encima del teclado o debajo del campo), se eligen con el dedo y se puede escribir otra distinta.
+- [ ] **Teclado virtual**: no tapa el campo en el que se escribe, tampoco "Notas", y "Guardar" se alcanza sin cerrar el teclado de forma rara.
+- [ ] **Sin zoom al enfocar**: en iPhone, al tocar cualquier campo del formulario o el buscador la página no se amplía.
+- [ ] **Cámara**: "Hacer foto" abre la cámara trasera, "Elegir del móvil" permite elegir varias, y una foto hecha en vertical se ve derecha en la ficha y en la lista.
+- [ ] **Foto con ubicación**: con la ubicación de la cámara activada, hacer una foto de prueba (en un sitio que no sea la explotación) y subirla. Al mirar en el PC las propiedades del archivo guardado, no aparece el GPS.
+- [ ] **Visor con el dedo**: deslizar entre fotos, y pulsar "Usar como principal" sin tocar "Borrar" por error.
+- [ ] **A pleno sol y de noche**: se distinguen la etiqueta "Para reparar", el aviso de cambios no aplicados y el recuadro "No aplicado" del historial, en modo claro y oscuro.
+- [ ] **Guardar sin cobertura**: perder la wifi con el formulario relleno, pulsar "Guardar" y repetirlo al recuperarla. No se pierde lo escrito ni se duplica el material.
+- [ ] **Botón o gesto atrás del sistema** (Android): con el diálogo de archivar o el visor abiertos, atrás los cierra sin archivar ni salir de la ficha; tras guardar, atrás no vuelve al formulario; desde la ficha, atrás vuelve a la lista con los mismos filtros.

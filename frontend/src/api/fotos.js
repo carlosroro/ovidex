@@ -22,8 +22,16 @@ export const ESPERA_SUBIDA_MS = 60000
  * - foto y miniatura: Blob JPEG.
  * Devuelve la foto creada, tal como la guarda el servidor.
  */
-export async function subirFoto(
-  animalId,
+export function subirFoto(animalId, foto) {
+  return enviarFoto(`/api/animales/${encodeURIComponent(animalId)}/fotos`, foto)
+}
+
+/*
+ * Envía una foto preparada a la ruta de su ficha. La usan subirFoto() y
+ * subirFotoMaterial() (en materiales.js); las pantallas, no.
+ */
+export async function enviarFoto(
+  ruta,
   { id, tipo, tomadaEl, foto, miniatura },
 ) {
   // Formulario multipart, como el de una página web con archivos. Los
@@ -35,10 +43,11 @@ export async function subirFoto(
   formulario.append('foto', foto, 'foto.jpg')
   formulario.append('miniatura', miniatura, 'miniatura.jpg')
 
-  const respuesta = await peticion(
-    `/api/animales/${encodeURIComponent(animalId)}/fotos`,
-    { metodo: 'POST', cuerpo: formulario, esperaMs: ESPERA_SUBIDA_MS },
-  )
+  const respuesta = await peticion(ruta, {
+    metodo: 'POST',
+    cuerpo: formulario,
+    esperaMs: ESPERA_SUBIDA_MS,
+  })
   return respuesta.data
 }
 

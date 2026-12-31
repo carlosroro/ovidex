@@ -6,8 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 /**
- * Contrato de los modelos que pueden tener fotos (ahora Animal; más adelante
- * material y partos). El servicio AlmacenFotos trabaja con cualquier modelo
+ * Contrato de los modelos que pueden tener fotos (Animal y Material; más
+ * adelante, partos). El servicio AlmacenFotos trabaja con cualquier modelo
  * que lo cumpla, sin saber si es un animal o otra cosa.
  */
 interface TieneFotos

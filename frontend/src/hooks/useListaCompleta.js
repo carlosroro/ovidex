@@ -2,7 +2,8 @@ import { useCallback, useMemo, useRef, useState } from 'react'
 
 /*
  * Guarda en memoria una lista completa que se pide al servidor (el censo,
- * los lotes…) y la mantiene al día. Lo usan CensoProvider y LotesProvider.
+ * los lotes…) y la mantiene al día. Lo usan CensoProvider,
+ * LotesProvider y MaterialProvider.
  *
  * - cargar(): función que pide la lista completa (por ejemplo listarLotes).
  * - ordenar(a, b): orden en que se guarda la lista.

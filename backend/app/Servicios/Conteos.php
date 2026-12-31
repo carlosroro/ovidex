@@ -4,6 +4,7 @@ namespace App\Servicios;
 
 use App\Models\Conteo;
 use App\Models\User;
+use App\Utilidades\HoraDelMovil;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as ColeccionEloquent;
@@ -22,12 +23,6 @@ use Illuminate\Validation\ValidationException;
  */
 class Conteos
 {
-    /**
-     * Cuánto puede ir por delante la hora del móvil sin que se considere
-     * adelantada: dos relojes nunca van exactamente iguales.
-     */
-    public const MARGEN_ADELANTO_SEGUNDOS = 120;
-
     /** Código de MariaDB: la fila ha cambiado desde que se leyó. */
     private const ERROR_REGISTRO_CAMBIADO = 1020;
 
@@ -252,7 +247,8 @@ class Conteos
         }
 
         $ahora = CarbonImmutable::now()->startOfSecond();
-        $adelantado = $contadoEl->greaterThan($ahora->addSeconds(self::MARGEN_ADELANTO_SEGUNDOS));
+        $horaDelMovil = new HoraDelMovil($contadoEl, $ahora);
+        $adelantado = $horaDelMovil->vaAdelantada();
 
         if ($adelantado) {
             // Un conteo nunca se rechaza por la hora del móvil. Si su día aún
@@ -278,34 +274,13 @@ class Conteos
 
         // En UTC: al guardar, Laravel escribe la hora tal cual, sin convertirla.
         $conteo = new Conteo([...$datos, 'fecha' => $fecha, 'contado_el' => $contadoEl->utc()]);
-        $conteo->ordenado_el = $adelantado
-            ? $this->ordenDeAdelantado($contadoEl, $ahora, $anteriores)
-            : $contadoEl->utc();
+        $conteo->ordenado_el = $horaDelMovil->momentoDeOrden(
+            $anteriores->map(fn (Conteo $otro) => [$otro->contado_el, $otro->ordenado_el]),
+        );
         $conteo->creado_por = $usuario->id;
         $conteo->save();
 
         return $conteo;
-    }
-
-    /**
-     * Momento con el que se ordena un conteo adelantado: la hora del servidor.
-     *
-     * Excepción: un conteo dentro del margen puede haber quedado hasta 2
-     * minutos por delante del servidor. Si se hizo antes que este según la
-     * hora del móvil, este no puede quedar detrás (sería, por ejemplo, su
-     * corrección): se pone a su altura y desempata contado_el.
-     *
-     * @param  Collection<int, Conteo>  $anteriores  los del mismo lote y día
-     */
-    private function ordenDeAdelantado(CarbonImmutable $contadoEl, CarbonImmutable $ahora, Collection $anteriores): CarbonImmutable
-    {
-        return $anteriores
-            ->filter(fn (Conteo $otro) => $otro->contado_el->lessThan($contadoEl))
-            ->reduce(
-                fn (CarbonImmutable $orden, Conteo $otro) => $orden->max($otro->ordenado_el),
-                $ahora,
-            )
-            ->utc();
     }
 
     /**

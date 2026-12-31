@@ -1,0 +1,23 @@
+/* Igual que los formularios del animal y del lote */
+.formulario-material {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-6);
+}
+
+.formulario-material__aviso {
+  padding: var(--espacio-6) 0;
+  text-align: center;
+  color: var(--color-texto-atenuado);
+}
+
+.formulario-material__acciones {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-3);
+}
+
+.formulario-material__acciones .boton:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}

@@ -28,7 +28,13 @@ const FOTOS = [CARA, COSTADO, GALERIA]
  * Pantalla de prueba: un botón abre el visor en una foto y guarda la
  * posición, como hará la ficha.
  */
-function ConVisor({ fotos = FOTOS, inicial = 0, alSustituir, alBorrar }) {
+function ConVisor({
+  fotos = FOTOS,
+  inicial = 0,
+  alSustituir,
+  alBorrar,
+  principal,
+}) {
   const [indice, setIndice] = useState(null)
   return (
     <>
@@ -42,6 +48,7 @@ function ConVisor({ fotos = FOTOS, inicial = 0, alSustituir, alBorrar }) {
         alCerrar={() => setIndice(null)}
         alSustituir={alSustituir ?? vi.fn()}
         alBorrar={alBorrar ?? vi.fn()}
+        principal={principal}
       />
     </>
   )
@@ -227,5 +234,48 @@ describe('VisorFotos', () => {
 
     rerender(<ConVisor fotos={[]} inicial={2} />)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+})
+
+describe('VisorFotos: foto principal', () => {
+  const OTRA = fotoDePrueba({ id: 'otra', tipo: 'galeria' })
+  const boton = (name) => screen.getByRole('button', { name })
+
+  it('sin "principal" (los animales) no se ofrece', async () => {
+    const usuario = userEvent.setup()
+    await abrir(usuario, { inicial: 2 })
+
+    expect(screen.queryByRole('button', { name: /principal/ })).toBeNull()
+  })
+
+  it('la elige, y en la que ya lo es solo lo indica', async () => {
+    const usuario = userEvent.setup()
+    const alElegir = vi.fn().mockResolvedValue()
+    await abrir(usuario, {
+      fotos: [GALERIA, OTRA],
+      principal: { id: 'galeria', alElegir },
+    })
+
+    await usuario.click(boton('Es la foto principal'))
+    expect(alElegir).not.toHaveBeenCalled()
+
+    await usuario.click(boton('Foto siguiente'))
+    await usuario.click(boton('Usar como principal'))
+    expect(alElegir).toHaveBeenCalledWith(OTRA)
+  })
+
+  it('si no se puede, avisa y se puede repetir', async () => {
+    const usuario = userEvent.setup()
+    const alElegir = vi.fn().mockRejectedValue(new Error('sin conexión'))
+    await abrir(usuario, {
+      fotos: [OTRA],
+      principal: { id: 'galeria', alElegir },
+    })
+    await usuario.click(boton('Usar como principal'))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'No se ha podido cambiar la foto principal',
+    )
+    expect(boton('Usar como principal')).toBeInTheDocument()
   })
 })

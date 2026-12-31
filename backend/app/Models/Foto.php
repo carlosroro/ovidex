@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 
 /**
- * Foto de una ficha (por ahora, de un animal).
+ * Foto de una ficha (de un animal o de un material).
  *
  * - Relación polimórfica: la foto guarda el tipo de su dueño (ficha_type,
  *   por ejemplo "animal") y su UUID (ficha_id). Así la misma tabla sirve
@@ -50,8 +50,8 @@ class Foto extends Model
     }
 
     /**
-     * Ficha a la que pertenece la foto (un Animal, y en el futuro material
-     * o un parto). Usa las columnas ficha_type y ficha_id.
+     * Ficha a la que pertenece la foto (un Animal o un Material, y en el
+     * futuro un parto). Usa las columnas ficha_type y ficha_id.
      *
      * @return MorphTo<Model, $this>
      */

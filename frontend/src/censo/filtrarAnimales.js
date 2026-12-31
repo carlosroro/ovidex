@@ -1,4 +1,5 @@
 import { normalizarCrotal } from '../utilidades/crotal.js'
+import { sinTildes } from '../utilidades/texto.js'
 
 // Valores especiales del filtro de lote (el resto son ids de lotes)
 export const LOTE_TODOS = 'todos'
@@ -74,15 +75,4 @@ function criterioDeBusqueda(buscar) {
   return (animal) =>
     sinTildes(animal.nombre_o_numero).includes(texto) ||
     animal.codigo_oficial.includes(crotal)
-}
-
-/*
- * Minúsculas y sin tildes: "Lucía" → "lucia". normalize('NFD') separa cada
- * letra de su tilde y la expresión borra las tildes sueltas.
- */
-function sinTildes(texto) {
-  return (texto ?? '')
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase()
 }
