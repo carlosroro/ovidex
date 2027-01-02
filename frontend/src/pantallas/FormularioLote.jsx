@@ -10,6 +10,8 @@ import CabeceraPantalla from '../componentes/CabeceraPantalla.jsx'
 import CampoTexto from '../componentes/CampoTexto.jsx'
 import Casilla from '../componentes/Casilla.jsx'
 import { useLotes } from '../lotes/contexto.js'
+import { sinEspacios } from '../utilidades/texto.js'
+import { useGuardarCambios } from '../utilidades/useGuardarCambios.js'
 import { nuevoUuid } from '../utilidades/uuid.js'
 import './FormularioLote.css'
 
@@ -25,7 +27,7 @@ const datosDesdeLote = (lote) => ({
 })
 
 const datosParaEnviar = (datos) => ({
-  nombre: datos.nombre.trim(),
+  nombre: sinEspacios(datos.nombre),
   cuenta_corderos: datos.cuenta_corderos,
   notas: datos.notas.trim() || null,
 })
@@ -75,6 +77,9 @@ function ContenidoFormulario({ id }) {
   const [errores, setErrores] = useState({})
   const [errorGeneral, setErrorGeneral] = useState(null)
   const [guardando, setGuardando] = useState(false)
+  // Lote tal como se cargó (solo en edición), para comparar al guardar
+  const [original, setOriginal] = useState(null)
+  const guardarCambios = useGuardarCambios()
 
   // Elementos a los que se puede llevar el foco, por campo
   const campos = useRef({})
@@ -92,6 +97,7 @@ function ContenidoFormulario({ id }) {
       .then((lote) => {
         if (cancelada) return
         setDatos(datosDesdeLote(lote))
+        setOriginal(lote)
         setCarga('listo')
       })
       .catch((error) => {
@@ -144,12 +150,17 @@ function ContenidoFormulario({ id }) {
     try {
       const cuerpo = datosParaEnviar(datos)
       const lote = edicion
-        ? await actualizarLote(id, cuerpo)
+        ? await guardarCambios(
+            datosParaEnviar(datosDesdeLote(original)),
+            cuerpo,
+            (cambios) => actualizarLote(id, cambios),
+          )
         : await crearLote({ id: idNuevo, ...cuerpo })
 
-      guardarEnLotes(lote)
+      // null: no había nada que cambiar y no se ha llamado a la API
+      if (lote) guardarEnLotes(lote)
       // replace: el botón atrás desde el lote no vuelve al formulario
-      navigate(`/rebano/lotes/${lote.id}`, { replace: true })
+      navigate(`/rebano/lotes/${edicion ? id : lote.id}`, { replace: true })
     } catch (error) {
       setGuardando(false)
 

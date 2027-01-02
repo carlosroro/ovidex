@@ -106,6 +106,10 @@ class AlmacenFotos
      * (con su desfase horario, por ejemplo "2026-11-28T00:30:00+01:00").
      * Si falta o está en el futuro, se usa la hora actual.
      *
+     * $tandaId agrupa las fotos que se suben juntas; sin él, la foto es su
+     * propia tanda. La actividad no se registra aquí: lo hace quien llama,
+     * antes de bloquear nada (ver RegistroActividad::registrarTanda()).
+     *
      * Si algo falla a mitad, se deshacen los cambios de archivos ya hechos y
      * la transacción deshace los de la base de datos: no quedan a medias.
      */
@@ -117,6 +121,7 @@ class AlmacenFotos
         UploadedFile $foto,
         UploadedFile $miniatura,
         User $usuario,
+        ?string $tandaId = null,
     ): Foto {
         $fecha = self::fechaDeLaFoto($tomadaEl);
 
@@ -124,7 +129,7 @@ class AlmacenFotos
         $hechos = [];
 
         try {
-            return DB::transaction(function () use ($ficha, $id, $tipo, $fecha, $foto, $miniatura, $usuario, &$hechos) {
+            return DB::transaction(function () use ($ficha, $id, $tipo, $fecha, $foto, $miniatura, $usuario, $tandaId, &$hechos) {
                 // Bloquea la fila de la ficha hasta el final de la transacción:
                 // si llegan dos caras a la vez, la segunda espera a la primera
                 // y no quedan dos caras.
@@ -151,6 +156,7 @@ class AlmacenFotos
                     'ancho' => $ancho,
                     'alto' => $alto,
                     'tamano' => $foto->getSize(),
+                    'tanda_id' => $tandaId ?? $id,
                 ]);
                 $nueva->ficha()->associate($ficha);
                 $nueva->creado_por = $usuario->id;

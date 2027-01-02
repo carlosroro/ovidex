@@ -4,11 +4,13 @@ namespace App\Servicios;
 
 use App\Enums\EstadoAnimal;
 use App\Enums\EstadoLote;
+use App\Enums\TipoActividad;
 use App\Exceptions\CambioLoteNoPermitido;
 use App\Models\Animal;
 use App\Models\Lote;
 use App\Models\MovimientoLote;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -27,11 +29,41 @@ use Illuminate\Support\Str;
  * animales activos.
  * (SQLite, que se usa en las pruebas, ignora los bloqueos; MariaDB sí los
  * aplica.)
+ *
+ * Actividad: mover(), archivar() y reactivar() dejan su entrada. Cuando mover
+ * es solo una parte de otra operación (un alta, una edición, una carga…) se usa
+ * aplicarMovimiento(), que no la deja: la registra quien hace la operación.
  */
 class CambiosLote
 {
+    public function __construct(private readonly RegistroActividad $registro) {}
+
     /**
-     * Mueve unos animales a un lote, o los saca de su lote si $destino es null.
+     * Mueve unos animales a un lote, o los saca de su lote si $destino es
+     * null, como operación propia: deja una entrada en la actividad, sean
+     * cuantos sean los animales, o ninguna si no cambia ninguno.
+     *
+     * Parámetros y excepciones, como en aplicarMovimiento().
+     *
+     * @param  array<int, string>  $idsAnimales
+     * @return int número de animales que han cambiado de lote
+     */
+    public function mover(array $idsAnimales, ?Lote $destino, ?User $usuario, string $operacionId): int
+    {
+        return DB::transaction(function () use ($idsAnimales, $destino, $usuario, $operacionId) {
+            $movidos = $this->aplicarMovimiento($idsAnimales, $destino, $usuario, $operacionId);
+
+            if ($movidos->isNotEmpty()) {
+                $this->registrarMovimiento($movidos, $destino, $usuario, $operacionId);
+            }
+
+            return $movidos->count();
+        });
+    }
+
+    /**
+     * Lo mismo que mover(), pero SIN dejar entrada en la actividad: para
+     * usarlo dentro de otra operación, que ya deja la suya.
      *
      * Todo o nada: se hace dentro de una transacción. Si algo falla (una
      * regla o una escritura), se deshace todo y no queda ningún animal movido
@@ -45,12 +77,13 @@ class CambiosLote
      *                              usuario (el seeder sin usuarios de prueba)
      * @param  string  $operacionId  UUID que agrupa los movimientos de esta
      *                               operación
-     * @return int número de animales que han cambiado de lote
+     * @return Collection<int, Animal> los que han cambiado, con el lote en el
+     *                                 que estaban ANTES
      *
      * @throws CambioLoteNoPermitido si el destino está archivado o algún
      *                               animal no existe o está de baja
      */
-    public function mover(array $idsAnimales, ?Lote $destino, ?User $usuario, string $operacionId): int
+    public function aplicarMovimiento(array $idsAnimales, ?Lote $destino, ?User $usuario, string $operacionId): Collection
     {
         return DB::transaction(function () use ($idsAnimales, $destino, $usuario, $operacionId) {
             // 1. Primero el lote, siempre en el mismo orden que archivar(): así
@@ -78,7 +111,7 @@ class CambiosLote
             $cambian = $animales->filter(fn (Animal $animal) => $animal->lote_id !== $idDestino);
 
             if ($cambian->isEmpty()) {
-                return 0;
+                return $cambian;
             }
 
             // 4. Historial: todas las filas en una sola consulta. insert() no
@@ -104,8 +137,33 @@ class CambiosLote
                 'modificado_por' => $usuario?->id,
             ]);
 
-            return $cambian->count();
+            return $cambian;
         });
+    }
+
+    /**
+     * La entrada de un movimiento: de un solo animal, enlaza con su ficha; de
+     * varios, con el lote de destino. El lote de origen solo consta si todos
+     * salen del mismo.
+     *
+     * @param  Collection<int, Animal>  $movidos  con el lote de antes
+     */
+    private function registrarMovimiento(Collection $movidos, ?Lote $destino, ?User $usuario, string $operacionId): void
+    {
+        $origenes = $movidos->pluck('lote_id')->unique();
+        $origen = $origenes->count() === 1 ? $origenes->first() : null;
+
+        $this->registro->registrar(
+            TipoActividad::AnimalesMovidos,
+            $usuario,
+            $movidos->count() === 1 ? $movidos->first() : $destino,
+            [
+                'cantidad' => $movidos->count(),
+                'lote_destino_id' => $destino?->id,
+                ...($origen === null ? [] : ['lote_origen_id' => $origen]),
+            ],
+            $operacionId,
+        );
     }
 
     /**
@@ -183,11 +241,20 @@ class CambiosLote
         return Lote::whereKey($lote->id)->lockForUpdate()->firstOrFail();
     }
 
+    /**
+     * Cambia el estado y lo registra. Solo se llama si de verdad cambia.
+     */
     private function cambiarEstado(Lote $lote, EstadoLote $estado, User $usuario): Lote
     {
         $lote->estado = $estado;
         $lote->modificado_por = $usuario->id;
         $lote->save();
+
+        $this->registro->registrar(
+            $estado === EstadoLote::Archivado ? TipoActividad::LoteArchivado : TipoActividad::LoteReactivado,
+            $usuario,
+            $lote,
+        );
 
         return $lote;
     }

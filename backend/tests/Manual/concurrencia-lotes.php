@@ -26,6 +26,7 @@
  * borra SOLO eso.
  */
 
+use App\Models\Actividad;
 use App\Models\Animal;
 use App\Models\Lote;
 use App\Models\MovimientoLote;
@@ -307,6 +308,8 @@ try {
     $borrados = MovimientoLote::whereIn('animal_id', $ids)->delete();
     $animales = Animal::whereKey($ids)->delete();
     $lote->delete();
+    // Sus entradas en la actividad: todo lo ha hecho el usuario de prueba.
+    Actividad::where('creado_por', $usuario->id)->delete();
     $usuario->delete();
     echo "Limpieza: $borrados movimiento(s), $animales animal(es), 1 lote y 1 usuario de prueba borrados".PHP_EOL;
 }

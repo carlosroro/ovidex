@@ -40,6 +40,10 @@ Aplicación web (PWA) para la gestión de una explotación ovina: censo de anima
 - Nombres del dominio en castellano y sin ñ ni tildes en el código (por ejemplo: `Oveja`, `Lote`, `Conteo`, `anio`).
 - Mensajes de commit en castellano, breves y descriptivos.
 
+## Actividad reciente
+
+- Toda ruta de la API que modifica datos registra su actividad con `RegistroActividad`, dentro de la misma transacción, y se añade a `ActividadInventarioTest` (o consta allí como «sin actividad», con el motivo).
+
 ## Peticiones que chocan (servicios del backend)
 
 - **Bloquear antes de leer**: si se cambia algo que ya existe o se decide según su estado. Lo primero de la transacción es `lockForUpdate()`, antes de cualquier lectura normal y siempre en el mismo orden (el lote antes que sus animales). Ejemplos: `CambiosLote`, `Bajas`.

@@ -2,22 +2,27 @@
 
 namespace App\Http\Requests;
 
-use App\Models\Lote;
-
 /**
- * Edición de un lote (PUT /api/lotes/{lote}), también si está archivado.
+ * Edición de un lote (PATCH o PUT /api/lotes/{lote}), también si está
+ * archivado: solo los campos recibidos (ver EditaPorCampos).
  *
  * El identificador es el de la dirección; si llega otro en el cuerpo, se
  * ignora (no está en las reglas, así que no forma parte de validated()).
  */
 class ActualizarLoteRequest extends DatosLoteRequest
 {
+    use EditaPorCampos;
+
     protected function idDelLoteEditado(): ?string
     {
-        /** @var Lote $lote */
-        $lote = $this->route('lote');
+        return $this->bloqueada->id;
+    }
 
-        return $lote->id;
+    protected function prepareForValidation(): void
+    {
+        $this->completarConLoGuardado(['nombre', 'notas', 'cuenta_corderos']);
+
+        parent::prepareForValidation();
     }
 
     /**

@@ -236,9 +236,8 @@ describe('FormularioLote: edición', () => {
     await userEvent.type(notas(), 'Notas nuevas de prueba')
     await guardar()
 
+    // Solo lo que ha cambiado
     expect(actualizarLote).toHaveBeenCalledWith('lote-a', {
-      nombre: 'Lote de prueba A',
-      cuenta_corderos: false,
       notas: 'Notas nuevas de prueba',
     })
     expect(crearLote).not.toHaveBeenCalled()
@@ -246,6 +245,39 @@ describe('FormularioLote: edición', () => {
       expect.objectContaining({ notas: 'Notas nuevas de prueba' }),
     )
     expect(router.state.location.pathname).toBe('/rebano/lotes/lote-a')
+  })
+
+  it('sin cambios (un espacio de más no cuenta), vuelve al lote sin llamar a la API', async () => {
+    obtenerLote.mockResolvedValue(lote())
+    const { lotes, router } = pintar(editar)
+
+    await screen.findByDisplayValue('Lote de prueba A')
+    await userEvent.type(nombre(), '  ')
+    await guardar()
+
+    expect(actualizarLote).not.toHaveBeenCalled()
+    expect(lotes.guardarEnLotes).not.toHaveBeenCalled()
+    expect(router.state.location.pathname).toBe('/rebano/lotes/lote-a')
+  })
+
+  it('tras un guardado dudoso, vuelve a enviar sus campos aunque se deshagan', async () => {
+    obtenerLote.mockResolvedValue(lote())
+    actualizarLote
+      .mockRejectedValueOnce(new ErrorApi({ tipo: 'red' }))
+      .mockResolvedValueOnce(lote())
+    pintar(editar)
+
+    await screen.findByDisplayValue('Lote de prueba A')
+    await userEvent.click(corderos())
+    await guardar()
+    await screen.findByRole('alert')
+    await userEvent.click(corderos())
+    await guardar()
+
+    expect(actualizarLote.mock.calls.map(([, datos]) => datos)).toEqual([
+      { cuenta_corderos: true },
+      { cuenta_corderos: false },
+    ])
   })
 
   it('"Cancelar" vuelve a la pantalla del lote', async () => {

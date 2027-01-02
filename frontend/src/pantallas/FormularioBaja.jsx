@@ -19,6 +19,7 @@ import { useCenso } from '../censo/contexto.js'
 import { formatearCrotal } from '../utilidades/crotal.js'
 import { fechaDeHoy } from '../utilidades/fechas.js'
 import { tituloAnimal } from '../utilidades/textosAnimal.js'
+import { useGuardarCambios } from '../utilidades/useGuardarCambios.js'
 import { nuevoUuid } from '../utilidades/uuid.js'
 import './FormularioBaja.css'
 
@@ -31,6 +32,9 @@ const ORDEN_CAMPOS = [
   'causa',
   'detalle',
 ]
+
+// La fecha se envía siempre con su precisión
+const CAMPOS_JUNTOS = [['fecha', 'precision_fecha']]
 
 /*
  * Errores de la API (422) por campo: { campo: 'primer mensaje' }.
@@ -88,6 +92,7 @@ function ContenidoBaja({ id, correccion }) {
   const [errores, setErrores] = useState({})
   const [errorGeneral, setErrorGeneral] = useState(null)
   const [guardando, setGuardando] = useState(false)
+  const guardarCambios = useGuardarCambios(CAMPOS_JUNTOS)
 
   // Elementos a los que se puede llevar el foco, por campo
   const campos = useRef({})
@@ -178,12 +183,17 @@ function ContenidoBaja({ id, correccion }) {
     try {
       const datos = bajaParaApi(baja)
       const guardado = correccion
-        ? await corregirBaja(fijo.baja.id, datos)
+        ? await guardarCambios(
+            bajaParaApi(bajaDesdeApi(fijo.baja)),
+            datos,
+            (cambios) => corregirBaja(fijo.baja.id, cambios),
+          )
         : await darDeBaja({ id: idBaja, animal_id: animal.id, ...datos })
 
-      guardarEnCenso(guardado)
+      // null: no había nada que cambiar y no se ha llamado a la API
+      if (guardado) guardarEnCenso(guardado)
       // replace: el botón atrás desde la ficha no vuelve al formulario
-      navigate(`/rebano/${guardado.id}`, {
+      navigate(`/rebano/${animal.id}`, {
         replace: true,
         state: estadoNavegacion,
       })

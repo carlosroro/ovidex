@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ActividadController;
 use App\Http\Controllers\AnimalController;
 use App\Http\Controllers\BajaController;
 use App\Http\Controllers\CargaCensoController;
@@ -32,8 +33,13 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [SesionController::class, 'cerrar']);
     Route::get('/usuario', [SesionController::class, 'actual']);
 
+    // Actividad reciente, por páginas. Solo se lee: las entradas las deja cada
+    // operación.
+    Route::get('/actividad', ActividadController::class)->name('actividad.index');
+
     // Censo: GET /animales, GET /animales/{animal}, POST /animales y
-    // PUT /animales/{animal}. No hay ruta de borrar: un DELETE responde 405.
+    // PATCH /animales/{animal}. No hay ruta de borrar: un DELETE responde 405.
+    // Laravel admite también PUT: los dos cambian solo los campos recibidos.
     // - parameters: sin esto el parámetro se llamaría {animale} (Laravel
     //   forma el singular en inglés quitando la "s").
     // - where: solo se aceptan UUID; cualquier otra cosa responde 404 sin
@@ -43,7 +49,7 @@ Route::middleware('auth:sanctum')->group(function () {
         ->parameters(['animales' => 'animal'])
         ->where(['animal' => '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}']);
 
-    // Lotes: GET /lotes, GET /lotes/{lote}, POST /lotes y PUT /lotes/{lote}.
+    // Lotes: GET /lotes, GET /lotes/{lote}, POST /lotes y PATCH /lotes/{lote}.
     // No hay ruta de borrar (un DELETE responde 405): los lotes se archivan.
     Route::apiResource('lotes', LoteController::class)
         ->only(['index', 'show', 'store', 'update'])
@@ -64,7 +70,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // crean, editan ni borran sueltos.
     Route::post('/movimientos-lote', MovimientoLoteController::class)->name('movimientos-lote.store');
 
-    // Bajas: dar de baja (POST /bajas), corregir (PUT /bajas/{baja}) y
+    // Bajas: dar de baja (POST /bajas), corregir (PATCH /bajas/{baja}) y
     // anular (POST /bajas/{baja}/anular). No hay ruta de borrar (un DELETE
     // responde 405): una baja equivocada se anula y queda guardada. Tampoco
     // hay listado: las bajas se ven a través de su animal.
@@ -74,7 +80,7 @@ Route::middleware('auth:sanctum')->group(function () {
         ->prefix('bajas/{baja}')
         ->whereUuid('baja')
         ->group(function () {
-            Route::put('/', 'update')->name('bajas.update');
+            Route::match(['put', 'patch'], '/', 'update')->name('bajas.update');
             Route::post('/anular', 'anular')->name('bajas.anular');
         });
 

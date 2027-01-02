@@ -46,7 +46,7 @@ describe('API de bajas', () => {
 
     expect(await corregirBaja('baja-1', datos)).toEqual(animal)
     expect(peticion).toHaveBeenCalledWith('/api/bajas/baja-1', {
-      metodo: 'PUT',
+      metodo: 'PATCH',
       cuerpo: datos,
     })
   })

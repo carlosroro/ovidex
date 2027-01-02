@@ -558,19 +558,106 @@ describe('Formulario de edición', () => {
     await userEvent.type(raza, 'Raza de prueba B')
     await guardar()
 
-    expect(actualizarAnimal).toHaveBeenCalledWith(
-      'id-15',
-      expect.objectContaining({
-        codigo_oficial: 'ES000000000015',
-        raza: 'Raza de prueba B',
-        madre_id: 'id-5',
-      }),
-    )
-    // En la edición no se envía id en el cuerpo
-    expect(actualizarAnimal.mock.lastCall[1]).not.toHaveProperty('id')
+    // Solo lo que ha cambiado, y sin id en el cuerpo
+    expect(actualizarAnimal).toHaveBeenCalledWith('id-15', {
+      raza: 'Raza de prueba B',
+    })
     expect(crearAnimal).not.toHaveBeenCalled()
     expect(censo.guardarEnCenso).toHaveBeenCalledWith(editado)
     expect(direccion()).toBe('/rebano/id-15')
+  })
+
+  it('guarda en el censo lo que responde la API, con lo que haya cambiado otra persona', async () => {
+    obtenerAnimal.mockResolvedValue(animalGuardado())
+    const respuesta = animalGuardado({
+      raza: 'Raza de otra persona',
+      notas: 'Notas de prueba',
+    })
+    actualizarAnimal.mockResolvedValue(respuesta)
+    const censo = pintar('/rebano/id-15/editar')
+
+    await userEvent.type(
+      await screen.findByLabelText('Notas'),
+      'Notas de prueba',
+    )
+    await guardar()
+
+    expect(actualizarAnimal).toHaveBeenCalledWith('id-15', {
+      notas: 'Notas de prueba',
+    })
+    expect(censo.guardarEnCenso).toHaveBeenCalledWith(respuesta)
+  })
+
+  it('al cambiar la precisión del nacimiento, envía la fecha y la precisión', async () => {
+    obtenerAnimal.mockResolvedValue(animalGuardado())
+    actualizarAnimal.mockResolvedValue(animalGuardado())
+    pintar('/rebano/id-15/editar')
+
+    await userEvent.click(
+      await screen.findByRole('radio', { name: 'Solo el año' }),
+    )
+    await guardar()
+
+    expect(actualizarAnimal).toHaveBeenCalledWith('id-15', {
+      fecha_nacimiento: '2021-01-01',
+      precision_nacimiento: 'anio',
+    })
+  })
+
+  it('sin cambios (un espacio de más no cuenta), vuelve a la ficha sin llamar a la API', async () => {
+    obtenerAnimal.mockResolvedValue(animalGuardado())
+    const censo = pintar('/rebano/id-15/editar')
+
+    await userEvent.type(await screen.findByLabelText('Raza'), '  ')
+    await guardar()
+
+    expect(actualizarAnimal).not.toHaveBeenCalled()
+    expect(censo.guardarEnCenso).not.toHaveBeenCalled()
+    expect(direccion()).toBe('/rebano/id-15')
+  })
+
+  it('tras un guardado dudoso, vuelve a enviar sus campos aunque se deshagan', async () => {
+    obtenerAnimal.mockResolvedValue(animalGuardado())
+    actualizarAnimal
+      .mockRejectedValueOnce(new ErrorApi({ tipo: 'red' }))
+      .mockResolvedValueOnce(animalGuardado())
+    pintar('/rebano/id-15/editar')
+    const raza = await screen.findByLabelText('Raza')
+
+    fireEvent.change(raza, { target: { value: 'Raza de prueba B' } })
+    await guardar()
+    await screen.findByRole('alert')
+    fireEvent.change(raza, { target: { value: 'Raza de prueba A' } })
+    await guardar()
+
+    expect(actualizarAnimal).toHaveBeenLastCalledWith('id-15', {
+      raza: 'Raza de prueba A',
+    })
+    expect(direccion()).toBe('/rebano/id-15')
+  })
+
+  it('un error 422 en un campo que no se ha enviado se muestra en ese campo', async () => {
+    obtenerAnimal.mockResolvedValue(animalGuardado())
+    actualizarAnimal.mockRejectedValue(
+      new ErrorApi({
+        tipo: 'http',
+        estado: 422,
+        datos: { errors: { madre_id: ['La madre tiene que ser una hembra.'] } },
+      }),
+    )
+    pintar('/rebano/id-15/editar')
+
+    await userEvent.type(
+      await screen.findByLabelText('Notas'),
+      'Notas de prueba',
+    )
+    await guardar()
+
+    expect(actualizarAnimal.mock.lastCall[1]).not.toHaveProperty('madre_id')
+    expect(
+      await screen.findByText('La madre tiene que ser una hembra.'),
+    ).toBeInTheDocument()
+    expect(direccion()).toBe('/rebano/id-15/editar')
   })
 
   it('"Cancelar" vuelve a la ficha', async () => {
@@ -719,9 +806,9 @@ describe('Campo Lote', () => {
     await userEvent.type(raza, 'Raza de prueba B')
     await guardar()
 
-    expect(actualizarAnimal.mock.lastCall[1]).toMatchObject({
+    // El lote no se envía: la API lo deja como está
+    expect(actualizarAnimal.mock.lastCall[1]).toEqual({
       raza: 'Raza de prueba B',
-      lote_id: 'lote-z',
     })
   })
 
@@ -941,7 +1028,7 @@ describe('Datos de compra', () => {
     )
   })
 
-  it('la edición de una compra aproximada muestra su precisión y la vuelve a enviar', async () => {
+  it('la edición de una compra aproximada muestra su precisión y se puede cambiar', async () => {
     const comprada = animalGuardado({
       origen: 'comprada',
       fecha_compra: '2021-01-01',
@@ -954,10 +1041,13 @@ describe('Datos de compra', () => {
     expect(await screen.findByLabelText('Año de compra')).toHaveValue('2021')
     expect(enGrupo(COMPRA, 'Solo el año')).toBeChecked()
 
+    fireEvent.change(screen.getByLabelText('Año de compra'), {
+      target: { value: '2022' },
+    })
     await guardar()
 
-    expect(actualizarAnimal.mock.lastCall[1]).toMatchObject({
-      fecha_compra: '2021-01-01',
+    expect(actualizarAnimal.mock.lastCall[1]).toEqual({
+      fecha_compra: '2022-01-01',
       precision_compra: 'anio',
     })
   })
@@ -1264,7 +1354,7 @@ describe('Edición de un animal de baja', () => {
     vi.resetAllMocks()
   })
 
-  it('muestra "No se sabe" en los datos que no se saben y los guarda vacíos', async () => {
+  it('muestra "No se sabe" en los datos que no se saben y no los toca al guardar', async () => {
     obtenerAnimal.mockResolvedValue(
       animalGuardado({ estado: 'baja', tipo_electronico: null, origen: null }),
     )
@@ -1287,15 +1377,29 @@ describe('Edición de un animal de baja', () => {
       screen.queryByRole('group', { name: '¿Sigue en el rebaño?' }),
     ).not.toBeInTheDocument()
 
+    await userEvent.type(screen.getByLabelText('Notas'), 'Notas de prueba')
     await guardar()
 
-    expect(actualizarAnimal.mock.lastCall[1]).toMatchObject({
-      tipo_electronico: null,
-      origen: null,
+    expect(actualizarAnimal.mock.lastCall[1]).toEqual({
+      notas: 'Notas de prueba',
     })
   })
 
-  it('una compra sin fecha muestra "Desconocida" y se guarda sin fecha', async () => {
+  it('elegir "No se sabe" en un dato que se sabía lo envía vacío', async () => {
+    obtenerAnimal.mockResolvedValue(animalGuardado({ estado: 'baja' }))
+    actualizarAnimal.mockResolvedValue(animalGuardado({ estado: 'baja' }))
+    pintar('/rebano/id-15/editar')
+
+    await screen.findByRole('group', { name: 'Identificador electrónico' })
+    await userEvent.click(enGrupo('Identificador electrónico', 'No se sabe'))
+    await guardar()
+
+    expect(actualizarAnimal.mock.lastCall[1]).toEqual({
+      tipo_electronico: null,
+    })
+  })
+
+  it('una compra sin fecha muestra "Desconocida" y no se toca al guardar', async () => {
     const deBaja = animalGuardado({
       estado: 'baja',
       origen: 'comprada',
@@ -1310,12 +1414,11 @@ describe('Edición de un animal de baja', () => {
       await screen.findByRole('radio', { name: 'Desconocida', checked: true }),
     ).toBeInTheDocument()
     expect(enGrupo('Fecha de compra (opcional)', 'Desconocida')).toBeChecked()
+    await userEvent.type(screen.getByLabelText('Notas'), 'Notas de prueba')
     await guardar()
 
-    expect(actualizarAnimal.mock.lastCall[1]).toMatchObject({
-      origen: 'comprada',
-      fecha_compra: null,
-      precision_compra: null,
+    expect(actualizarAnimal.mock.lastCall[1]).toEqual({
+      notas: 'Notas de prueba',
     })
   })
 

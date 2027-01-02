@@ -3,14 +3,18 @@
 namespace App\Http\Controllers;
 
 use App\Enums\EstadoLote;
+use App\Enums\TipoActividad;
 use App\Http\Requests\ActualizarLoteRequest;
 use App\Http\Requests\GuardarLoteRequest;
 use App\Http\Resources\LoteResource;
 use App\Models\Lote;
 use App\Servicios\CambiosLote;
+use App\Servicios\RegistroActividad;
+use App\Utilidades\Cambios;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * API de lotes: listar, ver, crear, editar, archivar y reactivar. No se
@@ -18,7 +22,8 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
  *
  * La validación ya está hecha cuando se llega aquí (Form Requests). Los
  * cambios de estado los hace el servicio CambiosLote, que bloquea el lote
- * para que no choquen con un movimiento de animales a la vez.
+ * para que no choquen con un movimiento de animales a la vez, y que deja su
+ * entrada en la actividad. Las de crear y editar se dejan aquí.
  */
 class LoteController extends Controller
 {
@@ -45,7 +50,7 @@ class LoteController extends Controller
      * POST /api/lotes — alta con el UUID enviado por el cliente. Siempre
      * queda activo.
      */
-    public function store(GuardarLoteRequest $request): JsonResponse
+    public function store(GuardarLoteRequest $request, RegistroActividad $registro): JsonResponse
     {
         // validated() solo trae los campos de las reglas: aunque el cliente
         // envíe "estado" o "creado_por", no llegan aquí.
@@ -54,7 +59,12 @@ class LoteController extends Controller
         $lote->estado = EstadoLote::Activo;
         $lote->creado_por = $request->user()->id;
         $lote->modificado_por = $request->user()->id;
-        $lote->save();
+
+        // El lote y su entrada en la actividad: los dos o ninguno.
+        DB::transaction(function () use ($request, $registro, $lote) {
+            $lote->save();
+            $registro->registrar(TipoActividad::LoteAlta, $request->user(), $lote, operacionId: $lote->id);
+        });
 
         return (new LoteResource($this->conDetalle($lote)))
             ->response()
@@ -62,14 +72,32 @@ class LoteController extends Controller
     }
 
     /**
-     * PUT /api/lotes/{lote} — nombre, notas y si se cuentan corderos. El id y
-     * el estado no cambian.
+     * PATCH (o PUT) /api/lotes/{lote} — nombre, notas y si se cuentan
+     * corderos. Solo cambian los campos recibidos; el id y el estado, nunca.
      */
-    public function update(ActualizarLoteRequest $request, Lote $lote): LoteResource
+    public function update(ActualizarLoteRequest $request, Lote $lote, RegistroActividad $registro): LoteResource
     {
-        $lote->fill($request->validated());
-        $lote->modificado_por = $request->user()->id;
-        $lote->save();
+        $lote = DB::transaction(function () use ($request, $lote, $registro) {
+            // Lo primero, bloquear y leer de nuevo: los campos que no llegan
+            // se quedan como estén ahora, no como estaban al empezar.
+            $lote = Lote::whereKey($lote->id)->lockForUpdate()->firstOrFail();
+            $antes = clone $lote;
+            $lote->fill($request->validarCon($lote));
+
+            if ($lote->isDirty()) {
+                $lote->modificado_por = $request->user()->id;
+                $lote->save();
+
+                $registro->registrar(
+                    TipoActividad::LoteEdicion,
+                    $request->user(),
+                    $lote,
+                    ['cambios' => Cambios::entre($antes, $lote)],
+                );
+            }
+
+            return $lote;
+        });
 
         return new LoteResource($this->conDetalle($lote));
     }

@@ -11,6 +11,7 @@ use App\Servicios\Bajas;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 
 /**
  * API de bajas: dar de baja, corregir y anular. Las bajas no se borran ni se
@@ -41,12 +42,18 @@ class BajaController extends Controller
     }
 
     /**
-     * PUT /api/bajas/{baja} — corrige una baja vigente. Laravel busca la baja
-     * por el UUID de la dirección y responde 404 si no existe.
+     * PATCH (o PUT) /api/bajas/{baja} — corrige una baja vigente. Solo cambian
+     * los campos recibidos. Laravel busca la baja por el UUID de la dirección
+     * y responde 404 si no existe.
      */
     public function update(ActualizarBajaRequest $request, Baja $baja, Bajas $bajas): AnimalResource
     {
-        $bajas->corregir($baja, $request->validated(), $request->user());
+        DB::transaction(function () use ($request, $baja, $bajas) {
+            // Se valida con la baja ya bloqueada (ver EditaPorCampos).
+            $bloqueada = $bajas->bloquearParaCorregir($baja);
+
+            $bajas->corregir($bloqueada, $request->validarCon($bloqueada), $request->user());
+        });
 
         return new AnimalResource($baja->animal->cargarParaFicha());
     }

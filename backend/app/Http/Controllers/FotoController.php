@@ -9,12 +9,15 @@ use App\Http\Resources\FotoResource;
 use App\Models\Animal;
 use App\Models\Foto;
 use App\Models\Material;
+use App\Models\User;
 use App\Servicios\AlmacenFotos;
 use App\Servicios\Materiales;
+use App\Servicios\RegistroActividad;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -39,18 +42,33 @@ class FotoController extends Controller
     /**
      * POST /api/animales/{animal}/fotos — sube una foto. Si es de cara o
      * costado y ya había una, la anterior pasa a la galería.
+     *
+     * En la actividad, todas las fotos de una tanda son una sola entrada.
      */
-    public function store(SubirFotoRequest $request, Animal $animal, AlmacenFotos $almacen): JsonResponse
-    {
-        $foto = $almacen->guardar(
-            $animal,
-            $request->validated('id'),
-            TipoFoto::from($request->validated('tipo')),
-            $request->validated('tomada_el'),
-            $request->file('foto'),
-            $request->file('miniatura'),
-            $request->user(),
-        );
+    public function store(
+        SubirFotoRequest $request,
+        Animal $animal,
+        AlmacenFotos $almacen,
+        RegistroActividad $registro,
+    ): JsonResponse {
+        $foto = DB::transaction(function () use ($request, $animal, $almacen, $registro) {
+            $id = $request->validated('id');
+            $tandaId = $request->validated('tanda_id');
+
+            // Lo primero, antes de bloquear la ficha (ver registrarTanda()).
+            $registro->registrarTanda($tandaId ?? $id, $request->user(), $animal);
+
+            return $almacen->guardar(
+                $animal,
+                $id,
+                TipoFoto::from($request->validated('tipo')),
+                $request->validated('tomada_el'),
+                $request->file('foto'),
+                $request->file('miniatura'),
+                $request->user(),
+                $tandaId,
+            );
+        });
 
         return (new FotoResource($foto->load('creador')))
             ->response()
@@ -70,6 +88,7 @@ class FotoController extends Controller
             $request->file('foto'),
             $request->file('miniatura'),
             $request->user(),
+            $request->validated('tanda_id'),
         );
 
         return (new FotoResource($foto->load('creador')))
@@ -98,15 +117,38 @@ class FotoController extends Controller
      * un costado, el servicio lanza FotoNoBorrable y la API responde 422.
      * Las de un material las borra Materiales, que lo apunta en su historial.
      */
-    public function destroy(Request $request, Foto $foto, AlmacenFotos $almacen, Materiales $materiales): Response
-    {
+    public function destroy(
+        Request $request,
+        Foto $foto,
+        AlmacenFotos $almacen,
+        Materiales $materiales,
+        RegistroActividad $registro,
+    ): Response {
         if ($foto->ficha instanceof Material) {
             $materiales->borrarFoto($foto, $request->user());
         } else {
-            $almacen->borrar($foto);
+            $this->borrarDeAnimal($foto, $request->user(), $almacen, $registro);
         }
 
         return response()->noContent();
+    }
+
+    /**
+     * Borra una foto de un animal y lo registra, las dos cosas o ninguna. Igual
+     * que en un material: se bloquea la ficha y se vuelve a buscar la foto. Si
+     * otra persona la acaba de borrar, responde 404 y no se registra dos veces.
+     */
+    private function borrarDeAnimal(Foto $foto, User $usuario, AlmacenFotos $almacen, RegistroActividad $registro): void
+    {
+        DB::transaction(function () use ($foto, $usuario, $almacen, $registro) {
+            $animal = Animal::whereKey($foto->ficha_id)->lockForUpdate()->firstOrFail();
+            $foto = Foto::findOrFail($foto->id);
+            // Para que la carpeta salga del animal bloqueado.
+            $foto->setRelation('ficha', $animal);
+
+            $registro->registrarFotoBorrada($foto, $animal, $usuario);
+            $almacen->borrar($foto);
+        });
     }
 
     /**

@@ -16,6 +16,7 @@
  * al final (también si algo falla) borra SOLO eso.
  */
 
+use App\Models\Actividad;
 use App\Models\CambioMaterial;
 use App\Models\Foto;
 use App\Models\Material;
@@ -237,6 +238,8 @@ try {
     CambioMaterial::whereIn('operacion_id', $operaciones)->delete();
     OperacionMaterial::whereKey($operaciones)->delete();
     $borrados = Material::whereKey($creados)->delete();
+    // Sus entradas en la actividad: todo lo ha hecho el usuario de prueba.
+    Actividad::where('creado_por', $usuario->id)->delete();
     $usuario->delete();
     File::deleteDirectory($carpetaFotos);
     echo "Limpieza: $borrados material(es), {$operaciones->count()} operación(es), $fotosBorradas foto(s), 1 usuario y la carpeta temporal borrados".PHP_EOL;

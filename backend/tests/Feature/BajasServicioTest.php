@@ -14,6 +14,8 @@ use App\Models\MovimientoLote;
 use App\Models\User;
 use App\Servicios\Bajas;
 use App\Servicios\CambiosLote;
+use App\Servicios\RegistroActividad;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -38,7 +40,7 @@ class BajasServicioTest extends TestCase
     {
         parent::setUp();
 
-        $this->bajas = new Bajas(new CambiosLote);
+        $this->bajas = app(Bajas::class);
         $this->usuario = User::factory()->create();
     }
 
@@ -359,15 +361,15 @@ class BajasServicioTest extends TestCase
 
         // Un CambiosLote que falla al mover, después de haber reactivado el
         // animal y anulado la baja dentro de la transacción.
-        $falla = new class extends CambiosLote
+        $falla = new class(app(RegistroActividad::class)) extends CambiosLote
         {
-            public function mover(array $idsAnimales, ?Lote $destino, ?User $usuario, string $operacionId): int
+            public function aplicarMovimiento(array $idsAnimales, ?Lote $destino, ?User $usuario, string $operacionId): Collection
             {
                 throw new RuntimeException('Fallo de prueba');
             }
         };
 
-        $this->debeFallar(RuntimeException::class, fn () => (new Bajas($falla))->anular($baja, $this->usuario));
+        $this->debeFallar(RuntimeException::class, fn () => (new Bajas($falla, app(RegistroActividad::class)))->anular($baja, $this->usuario));
 
         $this->assertTrue($baja->fresh()->estaVigente());
         $animal->refresh();

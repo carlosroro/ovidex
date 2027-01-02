@@ -36,7 +36,7 @@ class CambiosLoteTest extends TestCase
     {
         parent::setUp();
 
-        $this->cambios = new CambiosLote;
+        $this->cambios = app(CambiosLote::class);
         $this->usuario = User::factory()->create();
         $this->loteA = Lote::factory()->create(['nombre' => 'Lote prueba A']);
         $this->loteB = Lote::factory()->create(['nombre' => 'Lote prueba B']);

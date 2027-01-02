@@ -33,7 +33,7 @@ class ConteosServicioTest extends TestCase
     {
         parent::setUp();
 
-        $this->conteos = new Conteos;
+        $this->conteos = app(Conteos::class);
         $this->usuario = User::factory()->create();
         $this->lote = Lote::factory()->create();
         $this->ahoraEs('2026-01-10T20:00:00+01:00');

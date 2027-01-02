@@ -35,9 +35,15 @@ export async function crearLote(datos) {
   return respuesta.data
 }
 
-/* Edición de nombre, notas y si se cuentan corderos. */
+/*
+ * Edición de nombre, notas y si se cuentan corderos: "datos" lleva solo los
+ * campos que han cambiado.
+ */
 export async function actualizarLote(id, datos) {
-  const respuesta = await peticion(rutaDe(id), { metodo: 'PUT', cuerpo: datos })
+  const respuesta = await peticion(rutaDe(id), {
+    metodo: 'PATCH',
+    cuerpo: datos,
+  })
   return respuesta.data
 }
 

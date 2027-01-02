@@ -29,6 +29,7 @@ import {
   fechaPrecisionVacia,
 } from '../utilidades/fechaPrecision.js'
 import { NO_SE_SABE } from '../utilidades/textosAnimal.js'
+import { useGuardarCambios } from '../utilidades/useGuardarCambios.js'
 import { nuevoUuid } from '../utilidades/uuid.js'
 import './FormularioAnimal.css'
 
@@ -104,6 +105,12 @@ const ORDEN_CAMPOS = [
   'baja.causa',
   'baja.detalle',
   'notas',
+]
+
+// Cada fecha se envía siempre con su precisión
+const CAMPOS_JUNTOS = [
+  ['fecha_nacimiento', 'precision_nacimiento'],
+  ['fecha_compra', 'precision_compra'],
 ]
 
 // Datos de un formulario de alta vacío
@@ -185,7 +192,8 @@ const textoOpcional = (texto) => texto.trim() || null
 const valorOpcional = (valor) => (valor && valor !== DESCONOCIDO ? valor : null)
 
 /*
- * Datos que se envían a la API (POST o PUT). En el alta histórica, sin lote
+ * Datos en el formato de la API. El alta los envía todos; la edición, solo los
+ * que cambian (ver useGuardarCambios). En el alta histórica, sin lote
  * (no se admite) y con la baja, que lleva su propio UUID.
  */
 function datosParaEnviar(datos, idBaja) {
@@ -364,7 +372,9 @@ function ContenidoFormulario({ id }) {
   const [errores, setErrores] = useState({})
   const [errorGeneral, setErrorGeneral] = useState(null)
   const [guardando, setGuardando] = useState(false)
-  // Animal tal como está guardado (solo en edición): su estado y su lote
+  const guardarCambios = useGuardarCambios(CAMPOS_JUNTOS)
+  // Animal tal como se cargó (solo en edición): su estado, su lote y los datos
+  // con los que se compara al guardar
   const [original, setOriginal] = useState(null)
 
   // Elementos a los que se puede llevar el foco, por campo
@@ -522,12 +532,17 @@ function ContenidoFormulario({ id }) {
     try {
       const cuerpo = datosParaEnviar(datos, idBaja)
       const animal = edicion
-        ? await actualizarAnimal(id, cuerpo)
+        ? await guardarCambios(
+            datosParaEnviar(datosDesdeAnimal(original)),
+            cuerpo,
+            (cambios) => actualizarAnimal(id, cambios),
+          )
         : await crearAnimal({ id: idNuevo, ...cuerpo })
 
-      guardarEnCenso(animal)
+      // null: no había nada que cambiar y no se ha llamado a la API
+      if (animal) guardarEnCenso(animal)
       // replace: el botón atrás desde la ficha no vuelve al formulario
-      navigate(`/rebano/${animal.id}`, {
+      navigate(`/rebano/${edicion ? id : animal.id}`, {
         replace: true,
         state: estadoNavegacion,
       })

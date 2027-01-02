@@ -25,6 +25,7 @@
 
 use App\Enums\EstadoAnimal;
 use App\Enums\EstadoLote;
+use App\Models\Actividad;
 use App\Models\Animal;
 use App\Models\Baja;
 use App\Models\Lote;
@@ -210,6 +211,8 @@ try {
     $movimientos = MovimientoLote::whereIn('animal_id', $animales)->delete();
     $animalesBorrados = Animal::whereKey($animales)->delete();
     $lotesBorrados = Lote::whereKey([$loteA->id, $loteB->id])->delete();
+    // Sus entradas en la actividad: todo lo ha hecho el usuario de prueba.
+    Actividad::where('creado_por', $usuario->id)->delete();
     $usuario->delete();
     echo "Limpieza: $bajasBorradas baja(s), $movimientos movimiento(s), $animalesBorrados animal(es), $lotesBorrados lote(s) y 1 usuario de prueba borrados".PHP_EOL;
 }

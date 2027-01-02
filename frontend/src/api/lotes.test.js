@@ -52,7 +52,7 @@ describe('API de lotes', () => {
     await actualizarLote('lote-1', datos)
 
     expect(peticion).toHaveBeenCalledWith('/api/lotes/lote-1', {
-      metodo: 'PUT',
+      metodo: 'PATCH',
       cuerpo: datos,
     })
   })

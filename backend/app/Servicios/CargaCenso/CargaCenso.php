@@ -4,6 +4,7 @@ namespace App\Servicios\CargaCenso;
 
 use App\Enums\EstadoAnimal;
 use App\Enums\Sexo;
+use App\Enums\TipoActividad;
 use App\Exceptions\CargaConErrores;
 use App\Exceptions\CensoCambiado;
 use App\Http\Requests\ReglasAnimal;
@@ -13,6 +14,7 @@ use App\Models\Lote;
 use App\Models\User;
 use App\Servicios\Bajas;
 use App\Servicios\CambiosLote;
+use App\Servicios\RegistroActividad;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -45,6 +47,7 @@ final class CargaCenso
     public function __construct(
         private readonly Bajas $bajas,
         private readonly CambiosLote $cambiosLote,
+        private readonly RegistroActividad $registro,
     ) {}
 
     /**
@@ -92,6 +95,8 @@ final class CargaCenso
      *      orden de las filas no choca con las claves foráneas.
      *   4. Meter los animales activos en sus lotes con CambiosLote, que guarda
      *      los movimientos.
+     *   5. Dejar UNA entrada en la actividad por toda la carga, o ninguna si no
+     *      hay animales nuevos.
      *
      * @param  array<int, array<string, mixed>>  $filas  como en analizar()
      * @return array{creados: int, activos: int, bajas: int, omitidos: int}
@@ -147,15 +152,25 @@ final class CargaCenso
                     }
                 }
                 foreach ($porLote as $loteId => $ids) {
-                    $this->cambiosLote->mover($ids, $lotes[$loteId], $usuario, (string) Str::uuid());
+                    $this->cambiosLote->aplicarMovimiento($ids, $lotes[$loteId], $usuario, (string) Str::uuid());
                 }
 
                 $historicas = count(array_filter($nuevas, fn (FilaCarga $f) => $f->esHistorica()));
 
-                return [
+                $creados = [
                     'creados' => count($nuevas),
                     'activos' => count($nuevas) - $historicas,
                     'bajas' => $historicas,
+                ];
+
+                // 5. Una sola entrada: ni las altas, ni las bajas, ni los
+                // movimientos de arriba dejan la suya.
+                if ($nuevas !== []) {
+                    $this->registro->registrar(TipoActividad::CensoCargado, $usuario, datos: $creados);
+                }
+
+                return [
+                    ...$creados,
                     'omitidos' => count($analizadas) - count($nuevas),
                 ];
             });

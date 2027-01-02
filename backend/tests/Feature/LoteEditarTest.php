@@ -108,13 +108,51 @@ class LoteEditarTest extends TestCase
         $this->assertSame(EstadoLote::Activo, $this->lote->fresh()->estado);
     }
 
-    public function test_sin_enviar_cuenta_corderos_queda_en_no(): void
+    public function test_sin_enviar_cuenta_corderos_se_siguen_contando(): void
     {
         $this->lote->update(['cuenta_corderos' => true]);
 
-        $this->putJson("/api/lotes/{$this->lote->id}", ['nombre' => 'Lote de prueba A'])
+        $this->patchJson("/api/lotes/{$this->lote->id}", ['nombre' => 'Lote de prueba Z'])
             ->assertOk()
-            ->assertJsonPath('data.cuenta_corderos', false);
+            ->assertJsonPath('data.nombre', 'Lote de prueba Z')
+            ->assertJsonPath('data.cuenta_corderos', true);
+    }
+
+    public function test_un_formulario_abierto_desde_antes_no_deshace_lo_de_otra_persona(): void
+    {
+        $this->patchJson("/api/lotes/{$this->lote->id}", ['nombre' => 'Lote de prueba Z'])->assertOk();
+
+        // La segunda persona aún veía el nombre anterior
+        $segunda = $this->entrar();
+        $this->patchJson("/api/lotes/{$this->lote->id}", ['notas' => 'Notas nuevas'])
+            ->assertOk()
+            ->assertJsonPath('data.nombre', 'Lote de prueba Z')
+            ->assertJsonPath('data.notas', 'Notas nuevas')
+            ->assertJsonPath('data.modificado_por.id', $segunda->id);
+    }
+
+    public function test_el_nombre_no_se_puede_vaciar_y_las_notas_si(): void
+    {
+        $this->lote->update(['notas' => 'Notas de prueba']);
+
+        $this->patchJson("/api/lotes/{$this->lote->id}", ['nombre' => ''])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['nombre' => 'Escribe el nombre del lote']);
+
+        $this->patchJson("/api/lotes/{$this->lote->id}", ['notas' => null])
+            ->assertOk()
+            ->assertJsonPath('data.nombre', 'Lote de prueba A')
+            ->assertJsonPath('data.notas', null);
+    }
+
+    public function test_si_nada_cambia_no_cambia_quien_lo_modifico(): void
+    {
+        $antes = $this->lote->modificado_por;
+
+        $this->patchJson("/api/lotes/{$this->lote->id}", ['nombre' => '  Lote de   prueba A '])->assertOk();
+        $this->patchJson("/api/lotes/{$this->lote->id}", [])->assertOk();
+
+        $this->assertSame($antes, $this->lote->fresh()->modificado_por);
     }
 
     public function test_se_puede_editar_un_lote_archivado_y_sigue_archivado(): void

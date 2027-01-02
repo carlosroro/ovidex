@@ -2,12 +2,14 @@
 
 namespace App\Servicios;
 
+use App\Enums\TipoActividad;
 use App\Models\Conteo;
 use App\Models\User;
 use App\Utilidades\HoraDelMovil;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as ColeccionEloquent;
+use Illuminate\Database\Query\JoinClause;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
@@ -29,11 +31,15 @@ class Conteos
     /** Lo que la API muestra de cada conteo: el nombre del lote y del autor. */
     private const RELACIONES = ['lote:id,nombre', 'creador:id,nombre'];
 
+    public function __construct(private readonly RegistroActividad $registro) {}
+
     /**
      * Guarda varios conteos: todos o ninguno.
      *
      * Reenviar la misma petición es seguro: los conteos que ya estaban
      * guardados se dan por buenos sin duplicarlos.
+     *
+     * Deja una entrada en la actividad por cada día con conteos nuevos.
      *
      * @param  array<int, array<string, mixed>>  $datos  conteos ya validados;
      *                                                   contado_el es la hora local del móvil con su
@@ -127,6 +133,31 @@ class Conteos
     }
 
     /**
+     * Unos conteos concretos, con su "vigente" puesto. Lo usa la actividad.
+     *
+     * Para saber si uno vale hay que ver todos los de su lote y día, así que se
+     * traen también: la tabla se cruza consigo misma, en una sola consulta.
+     *
+     * @param  list<string>  $ids
+     * @return ColeccionEloquent<int, Conteo>
+     */
+    public function conVigencia(array $ids): ColeccionEloquent
+    {
+        $conteos = Conteo::query()
+            ->select('conteos.*')
+            ->distinct()
+            ->join('conteos as pedidos', fn (JoinClause $cruce) => $cruce
+                ->on('pedidos.lote_id', '=', 'conteos.lote_id')
+                ->on('pedidos.fecha', '=', 'conteos.fecha'))
+            ->whereIn('pedidos.id', $ids)
+            ->get();
+
+        self::marcarVigentes($conteos);
+
+        return $conteos->only($ids);
+    }
+
+    /**
      * Consulta con el lote y el autor de cada conteo, ya ordenada. El join es
      * solo para ordenar por el nombre del lote.
      *
@@ -199,15 +230,15 @@ class Conteos
 
     /**
      * @param  array<int, array<string, mixed>>  $datos
-     * @return Collection<int, Conteo>
+     * @return Collection<int, Conteo> los nuevos y los que ya estaban
      */
     private function guardarTodos(array $datos, User $usuario): Collection
     {
-        return DB::transaction(
+        return DB::transaction(function () use ($datos, $usuario) {
             // Por orden de hora: un conteo y su corrección pueden venir juntos
             // y la corrección necesita que el primero ya esté guardado.
             // sortBy() conserva la posición original, que va en los errores.
-            fn () => collect($datos)
+            $guardados = collect($datos)
                 ->map(fn (array $conteo) => [
                     ...$conteo,
                     // Conserva el desfase horario del móvil. Sin fracciones de
@@ -215,7 +246,53 @@ class Conteos
                     'contado_el' => CarbonImmutable::parse($conteo['contado_el'])->startOfSecond(),
                 ])
                 ->sortBy(fn (array $conteo) => $conteo['contado_el']->getTimestamp())
-                ->map(fn (array $conteo, int $posicion) => $this->guardarUno($conteo, $posicion, $usuario)),
+                ->map(fn (array $conteo, int $posicion) => $this->guardarUno($conteo, $posicion, $usuario));
+
+            $guardados
+                ->filter(fn (Conteo $conteo) => $conteo->wasRecentlyCreated)
+                ->groupBy(fn (Conteo $conteo) => $conteo->fecha->toDateString())
+                ->each(fn (Collection $nuevos, string $fecha) => $this->registrarDia($nuevos, $fecha, $usuario));
+
+            return $guardados;
+        });
+    }
+
+    /**
+     * La entrada de la actividad de los conteos nuevos de un día.
+     *
+     * Solo guarda cuáles son: un conteo no se modifica nunca, así que sus
+     * cifras se leen de él. Las horas son las del último que se contó.
+     *
+     * @param  Collection<int, Conteo>  $nuevos  por orden de hora
+     */
+    private function registrarDia(Collection $nuevos, string $fecha, User $usuario): void
+    {
+        $previos = Conteo::whereIn('lote_id', $nuevos->pluck('lote_id')->unique())
+            ->whereDate('fecha', $fecha)
+            ->whereKeyNot($nuevos->pluck('id'))
+            ->get()
+            ->groupBy('lote_id');
+
+        // Lotes que ya estaban contados ese día. Uno que llega tarde, hecho
+        // antes que el guardado, no corrige nada.
+        $corregidos = $nuevos
+            ->filter(fn (Conteo $nuevo) => $previos->get($nuevo->lote_id, collect())
+                ->contains(fn (Conteo $previo) => self::comparar($nuevo, $previo) > 0))
+            ->unique('lote_id');
+
+        $ultimo = $nuevos->sort(self::comparar(...))->last();
+
+        $this->registro->registrar(
+            TipoActividad::Conteo,
+            $usuario,
+            datos: [
+                'fecha' => $fecha,
+                'conteos' => $nuevos->pluck('id')->all(),
+                'correcciones' => $corregidos->count(),
+            ],
+            operacionId: $nuevos->first()->id,
+            hechaEl: $ultimo->contado_el,
+            ordenadaEl: $ultimo->ordenado_el,
         );
     }
 

@@ -20,6 +20,7 @@
  * falla), borra SOLO eso.
  */
 
+use App\Models\Actividad;
 use App\Models\Conteo;
 use App\Models\Lote;
 use App\Models\User;
@@ -176,6 +177,8 @@ try {
     // Limpieza: solo lo creado aquí, en el orden que permiten las claves.
     $conteosBorrados = Conteo::whereKey([$repetido['id'], $masTarde['id'], $masPronto['id']])->delete();
     $lotesBorrados = Lote::whereKey([$loteA->id, $loteB->id])->delete();
+    // Sus entradas en la actividad: todo lo ha hecho el usuario de prueba.
+    Actividad::where('creado_por', $usuario->id)->delete();
     $usuario->delete();
     echo "Limpieza: $conteosBorrados conteo(s), $lotesBorrados lote(s) y 1 usuario de prueba borrados".PHP_EOL;
 }

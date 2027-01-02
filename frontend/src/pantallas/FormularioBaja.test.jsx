@@ -534,12 +534,10 @@ describe('Corregir baja', () => {
     })
     await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
 
+    // Solo lo que ha cambiado: la fecha, con su precisión
     expect(corregirBaja).toHaveBeenCalledWith('baja-1', {
-      motivo: 'muerte',
       fecha: '2019-06-10',
       precision_fecha: 'exacta',
-      causa: 'desconocida',
-      detalle: null,
     })
     expect(censo.guardarEnCenso).toHaveBeenCalled()
     expect(
@@ -558,11 +556,75 @@ describe('Corregir baja', () => {
     pintar(RUTA)
     await formularioListo()
 
+    await userEvent.click(screen.getByRole('radio', { name: 'Accidente' }))
     await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
 
     expect(
       await screen.findByText('Esta baja está anulada y no se puede corregir.'),
     ).toBeInTheDocument()
+  })
+
+  it('cambiar solo la precisión envía también la fecha', async () => {
+    obtenerAnimal.mockResolvedValue(
+      animal({
+        estado: 'baja',
+        baja: { ...BAJA_APROXIMADA, precision_fecha: 'mes' },
+      }),
+    )
+    pintar(RUTA)
+    await formularioListo()
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Solo el año' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+
+    // El 1 de enero vale para "enero de 2019" y para "2019"
+    expect(corregirBaja).toHaveBeenCalledWith('baja-1', {
+      fecha: '2019-01-01',
+      precision_fecha: 'anio',
+    })
+  })
+
+  it('de Muerte a Venta: envía el motivo y la causa vacía', async () => {
+    pintar(RUTA)
+    await formularioListo()
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Venta' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+
+    expect(corregirBaja).toHaveBeenCalledWith('baja-1', {
+      motivo: 'venta',
+      causa: null,
+    })
+  })
+
+  it('sin cambios, vuelve a la ficha sin llamar a la API', async () => {
+    const censo = pintar(RUTA)
+    await formularioListo()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+
+    expect(
+      await screen.findByRole('heading', { name: 'Ficha' }),
+    ).toBeInTheDocument()
+    expect(corregirBaja).not.toHaveBeenCalled()
+    expect(censo.guardarEnCenso).not.toHaveBeenCalled()
+  })
+
+  it('tras un guardado dudoso, vuelve a enviar sus campos aunque se deshagan', async () => {
+    corregirBaja.mockRejectedValueOnce(new ErrorApi({ tipo: 'red' }))
+    pintar(RUTA)
+    await formularioListo()
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Accidente' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    await screen.findByRole('alert')
+    await userEvent.click(screen.getByRole('radio', { name: 'Desconocida' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+
+    expect(corregirBaja.mock.calls.map(([, datos]) => datos)).toEqual([
+      { causa: 'accidente' },
+      { causa: 'desconocida' },
+    ])
   })
 
   it('un animal sin baja: lo explica, sin formulario', async () => {

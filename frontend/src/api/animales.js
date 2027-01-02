@@ -36,8 +36,11 @@ export async function crearAnimal(datos) {
   return respuesta.data
 }
 
-/* Edición de un animal existente. */
+/* Edición de un animal: "datos" lleva solo los campos que han cambiado. */
 export async function actualizarAnimal(id, datos) {
-  const respuesta = await peticion(rutaDe(id), { metodo: 'PUT', cuerpo: datos })
+  const respuesta = await peticion(rutaDe(id), {
+    metodo: 'PATCH',
+    cuerpo: datos,
+  })
   return respuesta.data
 }

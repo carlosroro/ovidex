@@ -1,6 +1,10 @@
+import { camposDistintos, iguales } from '../utilidades/cambios.js'
 import { fechaIsoConDesfase } from '../utilidades/fechas.js'
 import { sinEspacios } from '../utilidades/texto.js'
 import { nuevoUuid } from '../utilidades/uuid.js'
+
+// También decide qué hacer tras un envío de material que falla
+export { pudoGuardarse } from '../utilidades/cambios.js'
 
 /*
  * Qué se envía al guardar un material. Todo se manda como un "envío":
@@ -31,20 +35,10 @@ export function camposDeMaterial(material) {
 /*
  * Los campos cuyo valor es distinto del que había. Los textos se comparan como
  * los guardará el servidor: un espacio de más no es un cambio.
- *
- * "enDuda": campos de un envío anterior que quizá llegó al servidor, aunque no
- * se recibiera su respuesta. Van también, aunque ahora valgan lo mismo que al
- * principio. Ejemplo: había 10, se envía 8, se pierde la respuesta y se vuelve
- * a poner 10. Sin esto no se enviaría nada, y en el servidor quedaría el 8.
+ * "enDuda": campos de un envío que quizá llegó (ver camposDistintos).
  */
 export function camposCambiados(antes, ahora, enDuda = {}) {
-  const limpios = limpiar(ahora)
-
-  return Object.fromEntries(
-    Object.entries(limpios).filter(
-      ([campo, valor]) => campo in enDuda || !iguales(antes[campo], valor),
-    ),
-  )
+  return camposDistintos(antes, limpiar(ahora), { enDuda })
 }
 
 /*
@@ -88,15 +82,6 @@ export function horaDelCambio(anteriores = [], ahora = new Date()) {
 }
 
 /*
- * Tras este error, ¿pudo guardarse el envío aunque no lo sepamos? Sí, si no
- * hubo respuesta o si el servidor falló. Un 422 o un 409, en cambio, aseguran
- * que no se ha guardado nada.
- */
-export function pudoGuardarse(error) {
-  return error.tipo === 'red' || error.estado >= 500
-}
-
-/*
  * ¿Rechaza el servidor un alta porque ese id ya existe con otros datos? Pasa
  * si la primera vez sí llegó y después se ha corregido algo.
  */
@@ -132,15 +117,6 @@ function limpiar(campos) {
   }
 
   return limpios
-}
-
-/* Compara dos valores; la fecha de compra es un objeto, y va por partes. */
-function iguales(a, b) {
-  if (a && b && typeof a === 'object' && typeof b === 'object') {
-    return a.fecha === b.fecha && a.precision === b.precision
-  }
-
-  return a === b
 }
 
 function mismosCampos(unos, otros) {

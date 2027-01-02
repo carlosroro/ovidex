@@ -31,9 +31,15 @@ export async function darDeBaja(datos) {
   return respuesta.data
 }
 
-/* Corrige motivo, fecha, precisión, causa y detalle de una baja vigente. */
+/*
+ * Corrige motivo, fecha, precisión, causa y detalle de una baja vigente:
+ * "datos" lleva solo los campos que han cambiado.
+ */
 export async function corregirBaja(id, datos) {
-  const respuesta = await peticion(rutaDe(id), { metodo: 'PUT', cuerpo: datos })
+  const respuesta = await peticion(rutaDe(id), {
+    metodo: 'PATCH',
+    cuerpo: datos,
+  })
   return respuesta.data
 }
 

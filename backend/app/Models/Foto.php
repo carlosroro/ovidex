@@ -18,6 +18,8 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  *   para animales, material y partos.
  * - "archivo" es la ruta relativa a la carpeta de la ficha; la ruta completa
  *   la calcula el servicio AlmacenFotos.
+ * - tanda_id agrupa las que se subieron juntas: la actividad las cuenta como
+ *   una sola operación.
  * - creado_por y modificado_por NO son asignables en bloque: los fija el
  *   servicio con el usuario de la sesión.
  */
@@ -30,6 +32,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
     'ancho',
     'alto',
     'tamano',
+    'tanda_id',
 ])]
 class Foto extends Model
 {

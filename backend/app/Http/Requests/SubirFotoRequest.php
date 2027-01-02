@@ -36,8 +36,10 @@ class SubirFotoRequest extends FormRequest
      */
     protected function prepareForValidation(): void
     {
-        if (is_string($this->input('id'))) {
-            $this->merge(['id' => strtolower($this->input('id'))]);
+        foreach (['id', 'tanda_id'] as $campo) {
+            if (is_string($this->input($campo))) {
+                $this->merge([$campo => strtolower($this->input($campo))]);
+            }
         }
     }
 
@@ -50,6 +52,8 @@ class SubirFotoRequest extends FormRequest
             // UUID generado en el cliente. Si la misma foto llega dos veces,
             // la segunda da 422 y no se duplica.
             'id' => ['required', 'uuid', Rule::unique('fotos', 'id')],
+            // UUID común a las fotos que se suben juntas (opcional).
+            'tanda_id' => ['nullable', 'uuid'],
             'tipo' => ['required', Rule::enum(TipoFoto::class)],
             'tomada_el' => ['nullable', 'date'],
             'foto' => $this->reglasArchivo(self::FOTO_MAX_KB, self::FOTO_MAX_PX),
@@ -88,6 +92,7 @@ class SubirFotoRequest extends FormRequest
             'id.required' => 'Falta el identificador de la foto.',
             'id.uuid' => 'El identificador de la foto no es un UUID válido.',
             'id.unique' => 'Ya existe una foto con ese identificador.',
+            'tanda_id.uuid' => 'El identificador de la tanda no es un UUID válido.',
             'tipo.required' => 'Falta el tipo de foto.',
             'tipo.enum' => 'El tipo de foto tiene que ser cara, costado o galería.',
             'tomada_el.date' => 'La fecha de la foto no es válida.',

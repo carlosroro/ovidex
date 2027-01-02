@@ -4,11 +4,13 @@ namespace App\Servicios;
 
 use App\Enums\EstadoAnimal;
 use App\Enums\PrecisionFecha;
+use App\Enums\TipoActividad;
 use App\Exceptions\BajaNoPermitida;
 use App\Models\Animal;
 use App\Models\Baja;
 use App\Models\Lote;
 use App\Models\User;
+use App\Utilidades\Cambios;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use LogicException;
@@ -32,7 +34,10 @@ use LogicException;
  */
 class Bajas
 {
-    public function __construct(private readonly CambiosLote $cambiosLote) {}
+    public function __construct(
+        private readonly CambiosLote $cambiosLote,
+        private readonly RegistroActividad $registro,
+    ) {}
 
     /**
      * Da de baja un animal activo. El animal conserva su lote (como dato
@@ -66,6 +71,21 @@ class Bajas
             $bloqueado->modificado_por = $usuario?->id;
             $bloqueado->save();
 
+            // Se copian los datos: si después se corrige la baja, esta entrada
+            // tiene que seguir contando lo que se hizo ahora.
+            $this->registro->registrar(
+                TipoActividad::Baja,
+                $usuario,
+                $bloqueado,
+                [
+                    'motivo' => $baja->motivo->value,
+                    'fecha' => $baja->fecha->toDateString(),
+                    'precision_fecha' => $baja->precision_fecha->value,
+                    'causa' => $baja->causa?->value,
+                ],
+                $baja->id,
+            );
+
             return $baja;
         });
     }
@@ -75,6 +95,9 @@ class Bajas
      * su baja. El animal llega sin guardar (con sus datos y su auditoría ya
      * puestos) y aquí se guarda ya de baja, en la misma transacción que la
      * baja: o se guardan los dos o ninguno.
+     *
+     * No deja entrada en la actividad: la deja quien la usa (el alta a mano o
+     * la carga desde una hoja de cálculo), porque es parte de su operación.
      *
      * @param  array<string, mixed>  $datosBaja  como en darDeBaja()
      */
@@ -93,6 +116,29 @@ class Bajas
     }
 
     /**
+     * Bloquea una baja y su animal y los lee de nuevo, para corregirla. Hay
+     * que llamarlo lo primero dentro de una transacción.
+     *
+     * El animal también, porque la fecha de la baja se comprueba con su
+     * nacimiento y su compra, que otra persona podría estar editando. En el
+     * mismo orden que anular(): primero el animal y después la baja.
+     *
+     * @throws BajaNoPermitida si la baja está anulada
+     */
+    public function bloquearParaCorregir(Baja $baja): Baja
+    {
+        // La baja no cambia nunca de animal: vale el que ya se ha leído.
+        $animal = $this->bloquearAnimal($baja->animal_id);
+        $bloqueada = Baja::whereKey($baja->id)->lockForUpdate()->firstOrFail();
+
+        if (! $bloqueada->estaVigente()) {
+            throw BajaNoPermitida::bajaAnulada();
+        }
+
+        return $bloqueada->setRelation('animal', $animal);
+    }
+
+    /**
      * Corrige los datos de una baja vigente (motivo, fecha, precisión, causa
      * y detalle). El animal y el estado no cambian.
      *
@@ -105,16 +151,23 @@ class Bajas
         return DB::transaction(function () use ($baja, $datos, $usuario) {
             // Bloqueada: si otra persona la está anulando a la vez, se espera
             // y después se ve que ya está anulada.
-            $bloqueada = Baja::whereKey($baja->id)->lockForUpdate()->firstOrFail();
-
-            if (! $bloqueada->estaVigente()) {
-                throw BajaNoPermitida::bajaAnulada();
-            }
+            $bloqueada = $this->bloquearParaCorregir($baja);
+            $antes = clone $bloqueada;
 
             // El id de la baja no cambia nunca.
             $bloqueada->fill($this->normalizar(collect($datos)->except('id')->all()));
-            $bloqueada->modificado_por = $usuario?->id;
-            $bloqueada->save();
+
+            if ($bloqueada->isDirty()) {
+                $bloqueada->modificado_por = $usuario?->id;
+                $bloqueada->save();
+
+                $this->registro->registrar(
+                    TipoActividad::BajaCorregida,
+                    $usuario,
+                    $bloqueada->animal,
+                    ['baja_id' => $bloqueada->id, 'cambios' => Cambios::entre($antes, $bloqueada)],
+                );
+            }
 
             return $bloqueada;
         });
@@ -185,9 +238,20 @@ class Bajas
 
             // 5. Si su lote está archivado, sale de él. Se hace después de
             //    reactivarlo porque CambiosLote solo mueve animales activos.
-            if ($lote !== null && ! $lote->estaActivo()) {
-                $this->cambiosLote->mover([$animal->id], null, $usuario, (string) Str::uuid());
+            $saleDelLote = $lote !== null && ! $lote->estaActivo();
+
+            if ($saleDelLote) {
+                $this->cambiosLote->aplicarMovimiento([$animal->id], null, $usuario, (string) Str::uuid());
             }
+
+            // 6. Una sola entrada: la salida del lote es parte de la anulación.
+            $this->registro->registrar(
+                TipoActividad::BajaAnulada,
+                $usuario,
+                $animal,
+                $saleDelLote ? ['lote_id' => $lote->id] : [],
+                $bloqueada->id,
+            );
 
             return $bloqueada;
         });

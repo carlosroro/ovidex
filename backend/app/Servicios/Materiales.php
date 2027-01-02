@@ -3,6 +3,7 @@
 namespace App\Servicios;
 
 use App\Enums\PrecisionFecha;
+use App\Enums\TipoActividad;
 use App\Enums\TipoFoto;
 use App\Enums\TipoOperacionMaterial;
 use App\Models\CambioMaterial;
@@ -35,6 +36,10 @@ use Illuminate\Validation\ValidationException;
  * compra y su precisión son un solo campo:
  *   'fecha_compra' => ['fecha' => '2021-01-01', 'precision' => 'anio']
  *
+ * El historial y la actividad se guardan juntos, aquí, y la actividad solo
+ * apunta a la operación del historial: los valores y lo que no se aplicó están
+ * en un único sitio, así que no pueden decir cosas distintas.
+ *
  * Peticiones que chocan (ver CLAUDE.md):
  * - crear() solo añade filas: si otra petición se adelanta, se REPITE.
  * - cambiar(), subirFoto() y borrarFoto() dependen de lo que ya hay: BLOQUEAN
@@ -57,7 +62,10 @@ class Materiales
         'notas',
     ];
 
-    public function __construct(private readonly AlmacenFotos $almacen) {}
+    public function __construct(
+        private readonly AlmacenFotos $almacen,
+        private readonly RegistroActividad $registro,
+    ) {}
 
     // ---------------------------------------------------------------------
     // Alta
@@ -132,6 +140,7 @@ class Materiales
             foreach ($valores as $campo => $valor) {
                 $operacion->cambios()->create(['campo' => $campo, 'valor_nuevo' => $valor, 'aplicado' => true]);
             }
+            $this->registrar(TipoActividad::MaterialAlta, $operacion, $material, $usuario);
 
             return ['material' => $material, 'nuevo' => true];
         });
@@ -211,6 +220,13 @@ class Materiales
             $material->save();
             $operacion->save();
             $operacion->cambios()->saveMany($cambios);
+
+            // Confirmar lo que ya había va al historial (decide qué cambio vale
+            // después), pero no es actividad: no ha cambiado nada. Lo que no se
+            // aplica sí lo es: alguien lo hizo y conviene que lo vea.
+            if ($cambios->contains(fn (CambioMaterial $cambio) => $cambio->valor_anterior !== $cambio->valor_nuevo)) {
+                $this->registrar(TipoActividad::MaterialEdicion, $operacion, $material, $usuario);
+            }
 
             // Lo último, porque los archivos no los deshace la transacción:
             // si no se puede renombrar, lanza un error y no se guarda nada.
@@ -311,6 +327,12 @@ class Materiales
      * Añade una foto (siempre de galería) y lo apunta en el historial. Los
      * archivos los coloca AlmacenFotos, igual que los de los animales.
      *
+     * En el historial hay una operación por foto; en la actividad, una entrada
+     * por tanda.
+     *
+     * @param  string|null  $tandaId  UUID común a las fotos que se suben juntas;
+     *                                sin él, la foto es su propia tanda
+     *
      * @throws ValidationException si ese UUID ya se usó
      */
     public function subirFoto(
@@ -320,8 +342,13 @@ class Materiales
         UploadedFile $foto,
         UploadedFile $miniatura,
         User $usuario,
+        ?string $tandaId = null,
     ): Foto {
-        return DB::transaction(function () use ($material, $id, $tomadaEl, $foto, $miniatura, $usuario) {
+        return DB::transaction(function () use ($material, $id, $tomadaEl, $foto, $miniatura, $usuario, $tandaId) {
+            // Lo primero, antes incluso de bloquear el material (ver
+            // registrarTanda()): el orden es siempre tanda → ficha.
+            $this->registro->registrarTanda($tandaId ?? $id, $usuario, $material);
+
             // Se usa el material recién bloqueado, no el que llega: si otra
             // persona acaba de cambiar el nombre, su carpeta ya es otra.
             $material = Material::whereKey($material->id)->lockForUpdate()->firstOrFail();
@@ -337,7 +364,7 @@ class Materiales
 
             // Lo último, porque los archivos no los deshace la transacción.
             return $this->almacen->guardar(
-                $material, $id, TipoFoto::Galeria, $tomadaEl, $foto, $miniatura, $usuario,
+                $material, $id, TipoFoto::Galeria, $tomadaEl, $foto, $miniatura, $usuario, $tandaId,
             );
         });
     }
@@ -357,7 +384,10 @@ class Materiales
             // Para que la carpeta salga del material bloqueado.
             $foto->setRelation('ficha', $material);
 
-            $this->apuntarFoto((string) Str::uuid(), $material, TipoOperacionMaterial::FotoBorrada, $foto->id, $usuario);
+            $operacion = $this->apuntarFoto(
+                (string) Str::uuid(), $material, TipoOperacionMaterial::FotoBorrada, $foto->id, $usuario,
+            );
+            $this->registro->registrarFotoBorrada($foto, $material, $usuario, $operacion->ordenado_el);
 
             $this->almacen->borrar($foto);
         });
@@ -373,15 +403,34 @@ class Materiales
         TipoOperacionMaterial $tipo,
         string $fotoId,
         User $usuario,
-    ): void {
-        $operacion = $this->nuevaOperacion($id, $material, $tipo, self::ahora(), self::ahora(), $usuario);
+    ): OperacionMaterial {
+        $ahora = self::ahora();
+        $operacion = $this->nuevaOperacion($id, $material, $tipo, $ahora, $ahora, $usuario);
         $operacion->foto_id = $fotoId;
         $operacion->save();
+
+        return $operacion;
     }
 
     // ---------------------------------------------------------------------
     // Ayudantes
     // ---------------------------------------------------------------------
+
+    /**
+     * La entrada de la actividad de una operación del historial: su mismo
+     * identificador y sus mismas horas, sin copiar los valores.
+     */
+    private function registrar(TipoActividad $tipo, OperacionMaterial $operacion, Material $material, User $usuario): void
+    {
+        $this->registro->registrar(
+            $tipo,
+            $usuario,
+            $material,
+            operacionId: $operacion->id,
+            hechaEl: $operacion->cambiado_el,
+            ordenadaEl: $operacion->ordenado_el,
+        );
+    }
 
     /**
      * ¿Es la misma operación, enviada otra vez?
